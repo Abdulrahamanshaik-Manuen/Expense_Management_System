@@ -326,7 +326,7 @@ const Company = () => {
   const currencySymbol = '';
 
   return (
-    <div className="flex-1 bg-slate-50 p-8 text-slate-800 overflow-y-auto max-h-[calc(100vh-80px)]">
+    <div className="flex-1 bg-slate-50 text-slate-800 w-full max-w-full">
       
       {error && (
         <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 text-red-400 rounded-2xl text-xs font-bold flex items-center gap-2">

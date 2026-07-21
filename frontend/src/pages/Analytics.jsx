@@ -489,7 +489,7 @@ const Analytics = () => {
   };
 
   return (
-    <div className="flex-1 bg-[#F8FAFC] p-8 text-slate-800 overflow-y-auto max-h-[calc(100vh-80px)]">
+    <div className="flex-1 bg-[#F8FAFC] text-slate-800 w-full max-w-full">
       
       {/* ── TOP HEADER SECTION ─────────────────────────────────── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-8 border-b border-slate-200/80 pb-6">

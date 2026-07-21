@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import API from '../services/api';
 import {
   Plus,
   Search,
@@ -364,6 +365,24 @@ const INITIAL_QUOTATIONS = [
 ];
 
 const Quotation = () => {
+  // Active company state (for invoice template logo/header)
+  const [activeCompany, setActiveCompany] = useState(null);
+
+  useEffect(() => {
+    const fetchActiveCompany = async () => {
+      try {
+        const res = await API.get('/settings');
+        const companies = res.data;
+        const savedId = localStorage.getItem('selectedCompanyId');
+        const found = companies.find(c => c._id === savedId) || companies[0] || null;
+        setActiveCompany(found);
+      } catch (err) {
+        console.error('Failed to fetch company for quotation template:', err);
+      }
+    };
+    fetchActiveCompany();
+  }, []);
+
   // Master Quotations list
   const [quotations, setQuotations] = useState(INITIAL_QUOTATIONS);
 
@@ -654,7 +673,7 @@ const Quotation = () => {
   };
 
   return (
-    <div className="flex-1 bg-slate-50 p-6 md:p-8 text-slate-800 overflow-y-auto max-h-[calc(100vh-80px)] dark:bg-slate-900 dark:text-slate-100 font-sans">
+    <div className="flex-1 bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 font-sans w-full max-w-full">
       
       {/* ================= HEADER SECTION ================= */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
@@ -828,7 +847,7 @@ const Quotation = () => {
 
       {/* ================= DATA TABLE SECTION ================= */}
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm dark:bg-slate-800 dark:border-slate-700">
-        <div className="overflow-x-auto">
+        <div className="table-responsive-container">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/70 border-b border-slate-200 text-[11px] uppercase font-bold text-slate-500 tracking-wider dark:bg-slate-850/50 dark:border-slate-700 dark:text-slate-400">
@@ -1323,64 +1342,63 @@ const Quotation = () => {
 
               {/* View Body Document Sheet (Scrollable) */}
               <div className="flex-1 overflow-y-auto p-4 md:p-8 bg-slate-100 dark:bg-slate-900/60 custom-scrollbar">
-                
-                {/* Visual Printable Invoice Canvas */}
+                         {/* Visual Printable Invoice Canvas */}
                 <div className="bg-white border border-slate-200 shadow-lg p-6 md:p-10 dark:bg-slate-800 dark:border-slate-700 relative overflow-hidden max-w-[800px] mx-auto text-left select-text">
                   
-                  {/* Decorative Corner Angled Shapes (Top Right / Top Left) */}
-                  <div className="absolute top-0 right-0 w-36 h-8 bg-[#0b5c3a] transform rotate-12 translate-x-12 -translate-y-4" />
-                  <div className="absolute top-0 left-0 w-36 h-2 bg-[#0b5c3a] transform -rotate-12 -translate-x-12 -translate-y-1" />
-
                   {/* ================= 1. BRAND HEADER SECTION ================= */}
                   <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-6 pb-6 border-b border-slate-200 dark:border-slate-700 mt-2">
                     
                     {/* Left Brand Details Logo */}
                     <div className="flex items-center gap-3.5">
-                      {/* Stylized Logo SVG Matching template */}
-                      <div className="w-12 h-12 bg-[#0b5c3a] rounded-xl flex items-center justify-center text-white shadow-md relative overflow-hidden shrink-0">
-                        <svg className="w-7 h-7" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                          <circle cx="50" cy="30" r="16" fill="white" />
-                          <path d="M25 75C25 55 35 48 50 48C65 48 75 55 75 75H25Z" fill="white" />
-                          <rect x="42" y="42" width="16" height="30" rx="3" fill="#0b5c3a" />
-                          <circle cx="50" cy="52" r="5" fill="white" />
-                        </svg>
+                      {/* Company Logo or Fallback Initials */}
+                      <div className="w-14 h-14 bg-white border border-slate-200 rounded-xl flex items-center justify-center shadow-md shrink-0 overflow-hidden p-1">
+                        {activeCompany?.logoSquareUrl ? (
+                          <img
+                            src={activeCompany.logoSquareUrl}
+                            alt={activeCompany.companyName}
+                            className="w-full h-full object-contain rounded-lg"
+                          />
+                        ) : activeCompany?.logoUrl ? (
+                          <img
+                            src={activeCompany.logoUrl}
+                            alt={activeCompany.companyName}
+                            className="w-full h-full object-contain rounded-lg"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-[#0b5c3a] rounded-lg flex items-center justify-center text-white font-black text-lg">
+                            {activeCompany?.companyName?.[0] || 'M'}
+                          </div>
+                        )}
                       </div>
 
-                      {/* Brand name and subtitles */}
+                      {/* Company name and subtitles */}
                       <div className="flex flex-col">
                         <h1 className="text-xl font-black text-slate-800 tracking-wider leading-none dark:text-white">
-                          MANUEN
+                          {activeCompany?.companyName || 'MANUEN'}
                         </h1>
-                        <div className="flex items-center gap-1 mt-1">
-                          <div className="h-[1.5px] bg-slate-300 dark:bg-slate-600 w-3"></div>
-                          <span className="bg-[#0b5c3a] text-white text-[8px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider">
-                            INFOTECH
+                        {activeCompany?.gstNumber && (
+                          <span className="text-[8px] font-bold text-slate-500 dark:text-slate-400 mt-0.5 tracking-wide">
+                            GSTIN: {activeCompany.gstNumber}
                           </span>
-                          <div className="h-[1.5px] bg-slate-300 dark:bg-slate-600 w-3"></div>
-                        </div>
-                        <span className="text-[7.5px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400 mt-1">
-                          DIGITAL SERVICES & IT SOLUTIONS
-                        </span>
+                        )}
+                        {activeCompany?.address && (
+                          <span className="text-[7.5px] uppercase font-bold tracking-wider text-slate-400 dark:text-slate-450 mt-0.5 max-w-[180px] leading-tight">
+                            {activeCompany.address}
+                          </span>
+                        )}
                       </div>
                     </div>
 
-                    {/* Right Title Block with dots grid */}
+                    {/* Right Title Block */}
                     <div className="flex items-center gap-6">
                       <div className="hidden sm:block h-14 w-[1px] bg-slate-300 dark:bg-slate-600"></div>
                       <div className="shrink-0">
                         <span className="text-[10px] uppercase font-extrabold text-slate-600 dark:text-slate-400 tracking-widest block mb-0.5">DIGITAL MARKETING</span>
                         <h2 className="text-2xl font-black text-[#0b5c3a] dark:text-emerald-400 tracking-widest leading-none">QUOTATION</h2>
                       </div>
-                      
-                      {/* Dots Grid (3 rows x 4 cols) */}
-                      <div className="grid grid-cols-4 gap-1 opacity-50 shrink-0">
-                        {Array.from({ length: 12 }).map((_, i) => (
-                          <div key={i} className="w-1.5 h-1.5 rounded-full bg-[#0b5c3a]"></div>
-                        ))}
-                      </div>
                     </div>
-
                   </div>
+
 
                   {/* ================= 2. DATE & QUOTE NO SECTION ================= */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-6 border-b border-slate-100 dark:border-slate-700 text-xs">
@@ -1564,13 +1582,8 @@ const Quotation = () => {
                   {/* ================= 7. FOOTER BANNER ================= */}
                   <div className="mt-8 text-center relative">
                     <div className="bg-[#0b5c3a] text-white py-3.5 px-6 rounded-xl flex items-center justify-center font-bold tracking-widest text-[11px] uppercase shadow-sm">
-                      <span className="opacity-70 mr-3.5 text-xs">\ | /</span>
                       THANK YOU FOR YOUR BUSINESS
-                      <span className="opacity-70 ml-3.5 text-xs">/ | \</span>
                     </div>
-                    {/* Corner decorative angled borders at the bottom */}
-                    <div className="absolute bottom-0 left-0 w-16 h-2 bg-[#0b5c3a] transform rotate-12 -translate-x-12 translate-y-10" />
-                    <div className="absolute bottom-0 right-0 w-16 h-2 bg-[#0b5c3a] transform -rotate-12 translate-x-12 translate-y-10" />
                   </div>
 
                 </div>

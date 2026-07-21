@@ -11,10 +11,11 @@ import {
   ShieldCheck,
   LogOut,
   BarChart3,
-  Building
+  Building,
+  X
 } from 'lucide-react';
 
-const Sidebar = () => {
+const Sidebar = ({ isOpen, onClose }) => {
   const userString = localStorage.getItem('user');
   const user = userString ? JSON.parse(userString) : { name: 'Universal User', role: 'admin' };
 
@@ -34,32 +35,45 @@ const Sidebar = () => {
   }
 
   const handleLogout = () => {
+    onClose?.();
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     window.location.href = '/login';
   };
 
   return (
-    <aside className="w-64 bg-slate-950 text-slate-100 flex flex-col h-screen sticky top-0 border-r border-slate-900/50 shadow-xl shadow-slate-950/10">
-      {/* Brand Logo */}
-      <div className="p-6 border-b border-slate-900 flex items-center gap-3">
-        <div className="w-9 h-9 bg-gradient-to-tr from-blue-600 to-indigo-500 rounded-xl flex items-center justify-center font-bold text-white shadow-lg shadow-blue-500/30 animate-pulse">
-          E
+    <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-slate-950 text-slate-100 flex flex-col h-full border-r border-slate-900/50 shadow-2xl transition-transform duration-300 transform ${
+      isOpen ? 'translate-x-0' : '-translate-x-full'
+    } lg:static lg:translate-x-0 lg:h-screen lg:sticky lg:top-0 lg:shadow-xl`}>
+      {/* Brand Logo & Mobile Close Button */}
+      <div className="p-5 sm:p-6 border-b border-slate-900 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 bg-gradient-to-tr from-blue-600 to-indigo-500 rounded-xl flex items-center justify-center font-bold text-white shadow-lg shadow-blue-500/30 animate-pulse shrink-0">
+            E
+          </div>
+          <div>
+            <h1 className="font-extrabold text-base sm:text-lg leading-none tracking-tight text-white">Expense</h1>
+            <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
+              Management System
+            </span>
+          </div>
         </div>
-        <div>
-          <h1 className="font-extrabold text-lg leading-none tracking-tight text-white">Expense</h1>
-          <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
-            Management System
-          </span>
-        </div>
+        <button
+          onClick={onClose}
+          className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-900 transition-colors"
+          aria-label="Close Sidebar"
+        >
+          <X size={20} />
+        </button>
       </div>
 
       {/* Nav Links */}
-      <nav className="flex-1 px-4 py-6 space-y-1.5">
+      <nav className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto custom-scrollbar">
         {navItems.map((item) => (
           <NavLink
             key={item.name}
             to={item.path}
+            onClick={onClose}
             className={({ isActive }) =>
               `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group text-xs font-bold uppercase tracking-wider ${isActive
                 ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/30'

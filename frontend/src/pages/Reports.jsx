@@ -348,16 +348,16 @@ const Reports = () => {
   };
 
   return (
-    <div className="flex-1 bg-slate-50 p-8 text-slate-800 overflow-y-auto max-h-[calc(100vh-80px)] select-none">
+    <div className="flex-1 bg-slate-50 text-slate-800 select-none w-full max-w-full">
       
       {/* Header with Title and CSV download button */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 border-b border-slate-200 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-slate-200 pb-6">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-blue-600 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-500/20">
+          <div className="w-10 h-10 bg-blue-600 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-500/20 shrink-0">
             <Layers size={20} />
           </div>
           <div>
-            <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-1.5">
+            <h2 className="text-base sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-1.5 flex-wrap">
               Financial Registry Reports
               <Sparkles size={16} className="text-blue-500 animate-pulse" />
             </h2>
@@ -367,7 +367,7 @@ const Reports = () => {
 
         <button
           onClick={downloadCSVReport}
-          className="inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer shadow-lg shadow-emerald-500/10 hover:-translate-y-0.5 transition-all w-full md:w-auto"
+          className="inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer shadow-lg shadow-emerald-500/10 hover:-translate-y-0.5 transition-all w-full sm:w-auto"
         >
           <FileSpreadsheet size={14} />
           Download CSV Report
@@ -493,7 +493,7 @@ const Reports = () => {
               </div>
 
               <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-                <div className="overflow-x-auto">
+                <div className="table-responsive-container">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-500 tracking-wider">

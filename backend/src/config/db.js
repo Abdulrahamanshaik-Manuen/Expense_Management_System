@@ -31,7 +31,7 @@ const connectDB = async () => {
   try {
     const conn = await mongoose.connect(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/expense_management');
     console.log(`MongoDB Connected: ${conn.connection.host}`);
-    
+
     // Seed standard categories on connection success
     await seedDefaultCategories();
   } catch (error) {

@@ -67,8 +67,8 @@ const LoginPage = () => {
           <div className="w-14 h-14 bg-gradient-to-tr from-blue-500 via-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center font-black text-white text-2xl shadow-xl shadow-blue-500/30 mb-4">
             E
           </div>
-          <h2 className="text-2xl font-black text-slate-800 tracking-tight flex items-center gap-1.5">
-            <Sparkles className="text-blue-500" size={20} /> Expense Manager
+          <h2 className="text-2xl font-black text-slate-800 tracking-tight text-center">
+            Expense Manager
           </h2>
         </div>
 
@@ -144,11 +144,6 @@ const LoginPage = () => {
             )}
           </button>
         </form>
-
-        {/* Footer info details */}
-        <div className="flex items-center justify-center gap-1.5 mt-8 border-t border-slate-100 pt-4 text-[10px] text-slate-400 font-semibold uppercase tracking-wider">
-          <ShieldCheck size={12} className="text-emerald-500" />
-        </div>
       </div>
     </div>
   );

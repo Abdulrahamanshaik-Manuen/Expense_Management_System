@@ -19,9 +19,9 @@ const seedUsers = async () => {
 
   try {
     try {
-        await User.collection.dropIndexes();
-    } catch(e) {
-        console.log("Error dropping indexes:", e.message);
+      await User.collection.dropIndexes();
+    } catch (e) {
+      console.log("Error dropping indexes:", e.message);
     }
     await User.deleteMany({});
 
@@ -35,7 +35,7 @@ const seedUsers = async () => {
     ];
 
     for (let user of users) {
-        await User.create(user);
+      await User.create(user);
     }
 
     console.log('Users seeded successfully');

@@ -771,10 +771,10 @@ const Purchases = () => {
   const totalPOAmount = filteredOrders.reduce((sum, item) => sum + (item.totalAmount || 0), 0);
 
   return (
-    <div className="flex-1 bg-slate-50 p-8 text-slate-800 overflow-y-auto max-h-[calc(100vh-80px)]">
+    <div className="flex-1 bg-slate-50 text-slate-800 w-full max-w-full">
 
       {/* ── PROCUREMENT KPIS ─────────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-5 relative overflow-hidden group hover:border-red-500/30 transition-all duration-300">
           <div className="flex items-center justify-between mb-3">
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Outstanding Payables</span>
@@ -941,7 +941,7 @@ const Purchases = () => {
                 </div>
                 <Landmark className="text-blue-600" size={18} />
               </div>
-              <div className="overflow-x-auto">
+              <div className="table-responsive-container">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-500 tracking-wider">

@@ -270,16 +270,16 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="flex-1 bg-slate-50 p-8 text-slate-800 overflow-y-auto max-h-[calc(100vh-80px)]">
+    <div className="flex-1 bg-slate-50 text-slate-800 w-full max-w-full">
       
       {/* Welcome Header & Timeperiod Dropdown Filter */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 border-b border-slate-200 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-slate-200 pb-6">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-blue-600 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-500/20">
+          <div className="w-10 h-10 bg-blue-600 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-500/20 shrink-0">
             <Activity size={20} />
           </div>
           <div>
-            <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-1.5">
+            <h2 className="text-base sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-1.5 flex-wrap">
               Welcome back, {currentUser.name}!
               <Sparkles size={16} className="text-blue-500 animate-pulse" />
             </h2>
@@ -287,7 +287,7 @@ const Dashboard = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-sm">
+        <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-sm self-start sm:self-auto">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Analysis Period:</span>
           <select
             value={timePeriod}
@@ -304,7 +304,7 @@ const Dashboard = () => {
       </div>
 
       {/* ── KPI METRIC CARDS ─────────────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-8">
         {/* Sales */}
         <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-5 relative overflow-hidden hover:border-blue-500/30 transition-all duration-300">
           <div className="flex items-center justify-between mb-3">
@@ -438,7 +438,7 @@ const Dashboard = () => {
           <h4 className="text-sm font-extrabold text-slate-800">Quick Access</h4>
           <span className="text-[10px] text-slate-400 font-medium">— Jump to any module</span>
         </div>
-        <div className={`grid gap-3 ${isAdmin ? 'grid-cols-2 md:grid-cols-3 lg:grid-cols-6' : 'grid-cols-2 md:grid-cols-4'}`}>
+        <div className={`grid gap-3 ${isAdmin ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6' : 'grid-cols-2 sm:grid-cols-4'}`}>
           {quickActions.map((action) => {
             const c = colorMap[action.color];
             return (
@@ -463,7 +463,7 @@ const Dashboard = () => {
       {/* ── CHARTS ───────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Revenue vs Expenses area chart */}
-        <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6 lg:col-span-2">
+        <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-4 sm:p-6 lg:col-span-2">
           <div className="flex items-center justify-between mb-6">
             <div>
               <h4 className="font-extrabold text-sm text-slate-800">Revenue vs. Expenses</h4>
@@ -503,7 +503,7 @@ const Dashboard = () => {
         </div>
 
         {/* Expense category bar chart */}
-        <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6">
+        <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-4 sm:p-6">
           <div className="flex items-center justify-between mb-6">
             <div>
               <h4 className="font-extrabold text-sm text-slate-800">Expense Categories</h4>
@@ -541,7 +541,7 @@ const Dashboard = () => {
       </div>
 
       {/* ── RECENT FINANCIAL ACTIVITY FEED ───────────────────────── */}
-      <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6 mt-8">
+      <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-4 sm:p-6 mt-8">
         <div className="flex items-center justify-between mb-6">
           <div>
             <h4 className="font-extrabold text-sm text-slate-800">Recent Transactions</h4>
@@ -549,13 +549,13 @@ const Dashboard = () => {
           </div>
           <button
             onClick={() => navigate('/reports')}
-            className="flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-500 transition-all hover:translate-x-0.5 cursor-pointer"
+            className="flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-500 transition-all hover:translate-x-0.5 cursor-pointer shrink-0"
           >
             Detailed Reports <ArrowRight size={14} />
           </button>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="table-responsive-container">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 text-[10px] uppercase font-bold text-slate-400 tracking-wider">
