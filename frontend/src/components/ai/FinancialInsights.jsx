@@ -82,7 +82,7 @@ const FinancialInsights = ({ dateRange = {} }) => {
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div className="bg-slate-50 p-2 rounded">
                       <p className="text-slate-500">Total Expenses</p>
-                      <p className="font-bold">${msg.summary.totalExpenses?.toFixed(2) || '0.00'}</p>
+                      <p className="font-bold">₹{msg.summary.totalExpenses?.toFixed(2) || '0.00'}</p>
                     </div>
                     <div className="bg-slate-50 p-2 rounded">
                       <p className="text-slate-500">Expense Count</p>
@@ -96,7 +96,7 @@ const FinancialInsights = ({ dateRange = {} }) => {
                         {msg.summary.byCategory.slice(0, 5).map((cat, i) => (
                           <div key={i} className="flex justify-between text-xs">
                             <span>{cat.name}</span>
-                            <span className="font-medium">${cat.amount?.toFixed(2)}</span>
+                            <span className="font-medium">₹{cat.amount?.toFixed(2)}</span>
                           </div>
                         ))}
                       </div>

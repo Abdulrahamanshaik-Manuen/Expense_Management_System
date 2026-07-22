@@ -126,7 +126,7 @@ const PurchaseEvaluator = ({ purchaseRequests = [], onEvaluate }) => {
               <option value="">Select a request...</option>
               {purchaseRequests.map((pr) => (
                 <option key={pr._id} value={pr._id}>
-                  {pr.description?.substring(0, 50) || 'Untitled'} - ${pr.totalAmount?.toFixed(2) || '0.00'}
+                  {pr.description?.substring(0, 50) || 'Untitled'} - ₹{pr.totalAmount?.toFixed(2) || '0.00'}
                 </option>
               ))}
             </select>
@@ -145,7 +145,7 @@ const PurchaseEvaluator = ({ purchaseRequests = [], onEvaluate }) => {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Amount ($)</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Amount (₹)</label>
                 <input
                   type="number"
                   value={customDetails.amount}

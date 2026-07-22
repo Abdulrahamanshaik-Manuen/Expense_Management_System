@@ -61,7 +61,7 @@ Return your response as a JSON object with the following structure:
 };
 
 export const extractInvoiceData = async (invoiceText) => {
-  const systemPrompt = `You are an invoice data extraction assistant. Extract structured information from invoice text.`;
+  const systemPrompt = `You are an invoice data extraction assistant. Extract structured information from invoice text. Always use Indian Rupees (INR/₹) as the currency.`;
 
   const prompt = `Extract the following information from this invoice text:
 ${invoiceText}
@@ -72,7 +72,7 @@ Return your response as a JSON object with the following structure:
   "invoiceNumber": "the invoice number if found",
   "date": "the invoice date if found",
   "amount": the total amount as a number,
-  "currency": "the currency code (default to USD if not specified)",
+  "currency": "INR",
   "items": [
     {
       "description": "item description",
@@ -95,7 +95,7 @@ Return your response as a JSON object with the following structure:
       invoiceNumber: null,
       date: null,
       amount: 0,
-      currency: 'USD',
+      currency: 'INR',
       items: [],
       rawData: invoiceText,
       error: 'Could not parse AI response'
@@ -105,14 +105,14 @@ Return your response as a JSON object with the following structure:
 
 export const generateFinancialInsights = async (question, financialData = {}) => {
   const dataSummary = financialData.totalExpenses 
-    ? `Total expenses: $${financialData.totalExpenses.toFixed(2)}\n`
+    ? `Total expenses: ₹${financialData.totalExpenses.toFixed(2)}\n`
     : '';
   
   const categoryBreakdown = financialData.byCategory 
-    ? `Expenses by category:\n${financialData.byCategory.map(c => `- ${c.name}: $${c.amount.toFixed(2)}`).join('\n')}`
+    ? `Expenses by category:\n${financialData.byCategory.map(c => `- ${c.name}: ₹${c.amount.toFixed(2)}`).join('\n')}`
     : '';
 
-  const systemPrompt = `You are a financial insights assistant for an expense management system. Answer questions based on the provided financial data. Be concise and informative.`;
+  const systemPrompt = `You are a financial insights assistant for an Indian expense management system. Answer questions based on the provided financial data. Be concise and informative. Use Indian Rupees (₹) for all currency amounts.`;
 
   const prompt = `Based on the following financial data, answer the user's question:
 
@@ -120,27 +120,27 @@ ${dataSummary}${categoryBreakdown}
 
 User question: ${question}
 
-Provide a clear, concise answer with any relevant statistics or insights from the data.`;
+Provide a clear, concise answer with any relevant statistics or insights from the data. Use Indian Rupees (₹) for all currency amounts.`;
 
   return await generateText(prompt, systemPrompt);
 };
 
 export const evaluatePurchaseRequest = async (requestDetails, budgetInfo = {}, historicalData = []) => {
   const budgetSummary = budgetInfo.allocated 
-    ? `Budget allocated: $${budgetInfo.allocated.toFixed(2)}\nBudget remaining: $${(budgetInfo.allocated - (budgetInfo.spent || 0)).toFixed(2)}`
+    ? `Budget allocated: ₹${budgetInfo.allocated.toFixed(2)}\nBudget remaining: ₹${(budgetInfo.allocated - (budgetInfo.spent || 0)).toFixed(2)}`
     : 'No budget information available';
 
   const historySummary = historicalData.length > 0 
-    ? `Historical purchase requests (last ${historicalData.length}):\n${historicalData.slice(0, 5).map(h => `- ${h.description}: $${h.amount?.toFixed(2) || 'N/A'} (${h.status || 'unknown'})`).join('\n')}`
+    ? `Historical purchase requests (last ${historicalData.length}):\n${historicalData.slice(0, 5).map(h => `- ${h.description}: ₹${h.amount?.toFixed(2) || 'N/A'} (${h.status || 'unknown'})`).join('\n')}`
     : 'No historical data available';
 
-  const systemPrompt = `You are a purchase request evaluation assistant. Analyze purchase requests against budget and historical data to provide approval recommendations.`;
+  const systemPrompt = `You are a purchase request evaluation assistant. Analyze purchase requests against budget and historical data to provide approval recommendations. Use Indian Rupees (₹) for all currency amounts.`;
 
   const prompt = `Analyze this purchase request:
 
 Request details:
 - Description: ${requestDetails.description || 'N/A'}
-- Amount: $${(requestDetails.amount || 0).toFixed(2)}
+- Amount: ₹${(requestDetails.amount || 0).toFixed(2)}
 - Requested by: ${requestDetails.requestedBy || 'N/A'}
 - Department: ${requestDetails.department || 'N/A'}
 - Urgency: ${requestDetails.urgency || 'Normal'}

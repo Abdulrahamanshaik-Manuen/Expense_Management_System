@@ -136,7 +136,7 @@ const InvoiceAnalyzer = ({ onExtractData }) => {
                 <div className="bg-white p-3 rounded-lg border border-slate-200">
                   <p className="text-slate-500 text-xs">Amount</p>
                   <p className="font-semibold text-slate-900">
-                    {result.currency || 'USD'} {result.amount?.toFixed(2) || '0.00'}
+                    ₹{result.amount?.toFixed(2) || '0.00'} {result.currency || 'INR'}
                   </p>
                 </div>
               </div>
@@ -159,8 +159,8 @@ const InvoiceAnalyzer = ({ onExtractData }) => {
                           <tr key={idx} className="border-t border-slate-100">
                             <td className="p-2">{item.description}</td>
                             <td className="p-2 text-right">{item.quantity}</td>
-                            <td className="p-2 text-right">${item.unitPrice?.toFixed(2)}</td>
-                            <td className="p-2 text-right">${item.total?.toFixed(2)}</td>
+                            <td className="p-2 text-right">₹{item.unitPrice?.toFixed(2)}</td>
+                            <td className="p-2 text-right">₹{item.total?.toFixed(2)}</td>
                           </tr>
                         ))}
                       </tbody>
