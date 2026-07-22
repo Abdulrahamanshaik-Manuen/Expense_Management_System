@@ -12,7 +12,8 @@ import {
   LogOut,
   BarChart3,
   Building,
-  X
+  X,
+  Brain
 } from 'lucide-react';
 
 const Sidebar = ({ isOpen, onClose }) => {
@@ -27,6 +28,9 @@ const Sidebar = ({ isOpen, onClose }) => {
     { name: 'Quotations', path: '/quotations', icon: <FileText size={20} /> },
     { name: 'Reports', path: '/reports', icon: <Layers size={20} /> },
   ];
+
+  // AI features for all users
+  navItems.push({ name: 'AI Assistant', path: '/ai', icon: <Brain size={20} /> });
 
   if (user?.role === 'admin') {
     navItems.push({ name: 'Analytics', path: '/analytics', icon: <BarChart3 size={20} /> });

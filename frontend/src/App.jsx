@@ -15,6 +15,7 @@ import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import Analytics from './pages/Analytics';
 import Company from './pages/Company';
+import AIDashboard from './pages/AIDashboard';
 import { applyTheme } from './utils/theme.js';
 
 // Layout wrapper
@@ -68,6 +69,7 @@ function App() {
             <Route path="/sales" element={<Sales />} />
             <Route path="/quotations" element={<Quotation />} />
             <Route path="/reports" element={<Reports />} />
+            <Route path="/ai" element={<AIDashboard />} />
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/company" element={<Company />} />
