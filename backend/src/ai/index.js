@@ -3,22 +3,41 @@
  * Export all AI services
  */
 
-export { default as aiService } from './AiService.js';
-export { default as ExpenseAI } from './ExpenseAI.js';
-export { default as InvoiceAI } from './InvoiceAI.js';
-export { default as PurchaseAI } from './PurchaseAI.js';
-export { default as FinanceChatAI } from './FinanceChatAI.js';
-export { default as DashboardAI } from './DashboardAI.js';
-export { default as ForecastAI } from './ForecastAI.js';
-export { default as FraudAI } from './FraudAI.js';
-export { default as VendorAI } from './VendorAI.js';
-export { default as ReportAI } from './ReportAI.js';
-export { default as NotificationAI } from './NotificationAI.js';
-export { default as EmailAI } from './EmailAI.js';
-export { default as OCRAI } from './OCRAI.js';
-export { PromptBuilder } from './prompts/PromptBuilder.js';
-export { ResponseParser } from './ResponseParser.js';
-export { AIValidator } from './validators/AIValidator.js';
+import aiService from './AiService.js';
+import ExpenseAI from './ExpenseAI.js';
+import InvoiceAI from './InvoiceAI.js';
+import PurchaseAI from './PurchaseAI.js';
+import FinanceChatAI from './FinanceChatAI.js';
+import DashboardAI from './DashboardAI.js';
+import ForecastAI from './ForecastAI.js';
+import FraudAI from './FraudAI.js';
+import VendorAI from './VendorAI.js';
+import ReportAI from './ReportAI.js';
+import NotificationAI from './NotificationAI.js';
+import EmailAI from './EmailAI.js';
+import OCRAI from './OCRAI.js';
+import { PromptBuilder } from './prompts/PromptBuilder.js';
+import { ResponseParser } from './ResponseParser.js';
+import { AIValidator } from './validators/AIValidator.js';
+
+export {
+  aiService,
+  ExpenseAI,
+  InvoiceAI,
+  PurchaseAI,
+  FinanceChatAI,
+  DashboardAI,
+  ForecastAI,
+  FraudAI,
+  VendorAI,
+  ReportAI,
+  NotificationAI,
+  EmailAI,
+  OCRAI,
+  PromptBuilder,
+  ResponseParser,
+  AIValidator
+};
 
 // Convenience export for all modules
 export const AIModules = {
