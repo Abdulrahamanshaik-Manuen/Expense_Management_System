@@ -22,6 +22,13 @@ import {
   generateEmail,
   extractFromOCR,
   getAIStatus,
+  // Document AI endpoints
+  generateDocument,
+  editDocument,
+  matchProducts,
+  searchCustomers,
+  getDocumentSuggestions,
+  generateDocumentEmail,
 } from '../controllers/aiController.js';
 import { protect, authorizeRoles } from '../middlewares/authMiddleware.js';
 
@@ -98,6 +105,25 @@ router.route('/email')
 // ==================== OCR AI ROUTES ====================
 router.route('/ocr')
   .post(protect, extractFromOCR);
+
+// ==================== DOCUMENT AI ROUTES ====================
+router.route('/document/generate')
+  .post(protect, generateDocument);
+
+router.route('/document/edit')
+  .post(protect, editDocument);
+
+router.route('/document/match-products')
+  .post(protect, matchProducts);
+
+router.route('/document/search-customers')
+  .get(protect, searchCustomers);
+
+router.route('/document/suggestions')
+  .get(protect, getDocumentSuggestions);
+
+router.route('/document/email')
+  .post(protect, generateDocumentEmail);
 
 // ==================== AI SERVICE ROUTES ====================
 router.route('/status')

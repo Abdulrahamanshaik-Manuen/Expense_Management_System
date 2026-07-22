@@ -420,3 +420,113 @@ export const getAIStatus = async (req, res) => {
     res.status(500).json({ message: 'Failed to get AI status', error: error.message });
   }
 };
+
+// ==================== DOCUMENT AI (Quotation & Invoice) ====================
+
+import DocumentAIService from '../ai/DocumentAIService.js';
+
+// @desc    Generate quotation from natural language
+// @route   POST /api/ai/document/generate
+export const generateDocument = async (req, res) => {
+  try {
+    const { prompt, documentType, options } = req.body;
+    
+    if (!prompt) {
+      return res.status(400).json({ message: 'Prompt is required' });
+    }
+
+    if (!['quotation', 'invoice'].includes(documentType)) {
+      return res.status(400).json({ message: 'Document type must be quotation or invoice' });
+    }
+
+    const result = await DocumentAIService.generateDocument(prompt, documentType, options);
+    res.json(result);
+  } catch (error) {
+    console.error('Document generation error:', error);
+    res.status(500).json({ message: 'Failed to generate document', error: error.message });
+  }
+};
+
+// @desc    Edit document with natural language
+// @route   POST /api/ai/document/edit
+export const editDocument = async (req, res) => {
+  try {
+    const { documentId, editPrompt, documentType } = req.body;
+    
+    if (!documentId || !editPrompt) {
+      return res.status(400).json({ message: 'Document ID and edit prompt are required' });
+    }
+
+    const result = await DocumentAIService.editDocument(documentId, editPrompt, documentType);
+    res.json(result);
+  } catch (error) {
+    console.error('Document edit error:', error);
+    res.status(500).json({ message: 'Failed to edit document', error: error.message });
+  }
+};
+
+// @desc    Search products for AI matching
+// @route   POST /api/ai/document/match-products
+export const matchProducts = async (req, res) => {
+  try {
+    const { searchTerms } = req.body;
+    
+    if (!searchTerms || !Array.isArray(searchTerms)) {
+      return res.status(400).json({ message: 'Search terms array is required' });
+    }
+
+    const results = await DocumentAIService.matchProducts(searchTerms);
+    res.json({ success: true, matches: results });
+  } catch (error) {
+    console.error('Product matching error:', error);
+    res.status(500).json({ message: 'Failed to match products', error: error.message });
+  }
+};
+
+// @desc    Search customers
+// @route   GET /api/ai/document/search-customers
+export const searchCustomers = async (req, res) => {
+  try {
+    const { q } = req.query;
+    
+    if (!q) {
+      return res.status(400).json({ message: 'Search query is required' });
+    }
+
+    const customers = await DocumentAIService.searchCustomers(q);
+    res.json({ success: true, customers });
+  } catch (error) {
+    console.error('Customer search error:', error);
+    res.status(500).json({ message: 'Failed to search customers', error: error.message });
+  }
+};
+
+// @desc    Get chat suggestions
+// @route   GET /api/ai/document/suggestions
+export const getDocumentSuggestions = async (req, res) => {
+  try {
+    const suggestions = DocumentAIService.getSuggestions();
+    res.json({ success: true, suggestions });
+  } catch (error) {
+    console.error('Suggestions error:', error);
+    res.status(500).json({ message: 'Failed to get suggestions', error: error.message });
+  }
+};
+
+// @desc    Generate cover email for document
+// @route   POST /api/ai/document/email
+export const generateDocumentEmail = async (req, res) => {
+  try {
+    const { documentId, documentType, options } = req.body;
+    
+    if (!documentId || !documentType) {
+      return res.status(400).json({ message: 'Document ID and type are required' });
+    }
+
+    const result = await DocumentAIService.generateCoverEmail(documentId, documentType, options);
+    res.json(result);
+  } catch (error) {
+    console.error('Email generation error:', error);
+    res.status(500).json({ message: 'Failed to generate email', error: error.message });
+  }
+};
