@@ -12,6 +12,91 @@ import CompanySetting from '../models/CompanySetting.js';
 
 class DocumentAIService {
   /**
+   * Generate quotation number
+   */
+  async generateQuotationNumber() {
+    const year = new Date().getFullYear();
+    const count = await Quotation.countDocuments({
+      createdAt: { $gte: new Date(`${year}-01-01`) }
+    });
+    return `Q-${year}-${String(count + 1).padStart(4, '0')}`;
+  }
+
+  /**
+   * Generate invoice number
+   */
+  async generateInvoiceNumber() {
+    const year = new Date().getFullYear();
+    const count = await SaleInvoice.countDocuments({
+      createdAt: { $gte: new Date(`${year}-01-01`) }
+    });
+    return `INV-${year}-${String(count + 1).padStart(4, '0')}`;
+  }
+
+  /**
+   * Save document to database
+   */
+  async saveDocument(documentData, documentType, userId) {
+    try {
+      if (documentType === 'quotation') {
+        const quotation = new Quotation({
+          ...documentData,
+          quotationNumber: documentData.quotationNumber || await this.generateQuotationNumber(),
+          createdBy: userId,
+        });
+        await quotation.save();
+        return { success: true, document: quotation, id: quotation._id };
+      } else {
+        const invoice = new SaleInvoice({
+          ...documentData,
+          invoiceNumber: documentData.invoiceNumber || await this.generateInvoiceNumber(),
+          createdBy: userId,
+        });
+        await invoice.save();
+        return { success: true, document: invoice, id: invoice._id };
+      }
+    } catch (error) {
+      console.error('Save document error:', error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * Get document by ID
+   */
+  async getDocument(documentId, documentType) {
+    try {
+      const Model = documentType === 'quotation' ? Quotation : SaleInvoice;
+      const doc = await Model.findById(documentId);
+      if (!doc) {
+        return { success: false, error: 'Document not found' };
+      }
+      return { success: true, document: doc };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * Update document
+   */
+  async updateDocument(documentId, updateData, documentType) {
+    try {
+      const Model = documentType === 'quotation' ? Quotation : SaleInvoice;
+      const doc = await Model.findByIdAndUpdate(
+        documentId,
+        { $set: updateData },
+        { new: true, runValidators: true }
+      );
+      if (!doc) {
+        return { success: false, error: 'Document not found' };
+      }
+      return { success: true, document: doc };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  }
+  /**
    * Generate document from natural language prompt
    */
   async generateDocument(userPrompt, documentType, options = {}) {

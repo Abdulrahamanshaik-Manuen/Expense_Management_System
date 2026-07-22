@@ -29,6 +29,7 @@ import {
   searchCustomers,
   getDocumentSuggestions,
   generateDocumentEmail,
+  saveDocument,
 } from '../controllers/aiController.js';
 import { protect, authorizeRoles } from '../middlewares/authMiddleware.js';
 
@@ -109,6 +110,9 @@ router.route('/ocr')
 // ==================== DOCUMENT AI ROUTES ====================
 router.route('/document/generate')
   .post(protect, generateDocument);
+
+router.route('/document/save')
+  .post(protect, saveDocument);
 
 router.route('/document/edit')
   .post(protect, editDocument);

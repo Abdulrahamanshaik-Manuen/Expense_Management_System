@@ -530,3 +530,26 @@ export const generateDocumentEmail = async (req, res) => {
     res.status(500).json({ message: 'Failed to generate email', error: error.message });
   }
 };
+
+// @desc    Save generated document to database
+// @route   POST /api/ai/document/save
+export const saveDocument = async (req, res) => {
+  try {
+    const { documentData, documentType } = req.body;
+    
+    if (!documentData) {
+      return res.status(400).json({ message: 'Document data is required' });
+    }
+
+    if (!['quotation', 'invoice'].includes(documentType)) {
+      return res.status(400).json({ message: 'Document type must be quotation or invoice' });
+    }
+
+    const userId = req.user?.id || 'anonymous';
+    const result = await DocumentAIService.saveDocument(documentData, documentType, userId);
+    res.json(result);
+  } catch (error) {
+    console.error('Save document error:', error);
+    res.status(500).json({ message: 'Failed to save document', error: error.message });
+  }
+};

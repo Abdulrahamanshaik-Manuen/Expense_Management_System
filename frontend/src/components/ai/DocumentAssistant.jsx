@@ -21,18 +21,26 @@ import {
   Download,
   Mail,
   RefreshCw,
-  MessageSquare
+  MessageSquare,
+  Eye,
+  CheckCircle
 } from 'lucide-react';
 import aiApi from '../../services/aiApi';
+import API from '../../services/api';
+import { capturePreviewAsPDF } from '../../utils/capturePreviewAsPDF';
 
 const DocumentAssistant = ({ onDocumentGenerated, initialType = 'quotation' }) => {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [documentType, setDocumentType] = useState(initialType);
   const [generatedDocument, setGeneratedDocument] = useState(null);
+  const [savedDocumentId, setSavedDocumentId] = useState(null);
   const [editingField, setEditingField] = useState(null);
   const [showPreview, setShowPreview] = useState(false);
+  const [previewRef, setPreviewRef] = useState(null);
   const messagesEndRef = useRef(null);
 
   const suggestions = [
