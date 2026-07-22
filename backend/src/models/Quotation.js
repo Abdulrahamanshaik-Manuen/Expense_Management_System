@@ -19,6 +19,7 @@ const quotationSchema = new mongoose.Schema(
     },
     customerEmail: {
       type: String,
+      required: true,
     },
     customerAddress: {
       type: String,
