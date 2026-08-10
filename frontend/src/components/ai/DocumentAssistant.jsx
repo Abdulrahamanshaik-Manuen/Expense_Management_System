@@ -43,35 +43,35 @@ const DocumentAssistant = ({ onDocumentGenerated, initialType = 'quotation' }) =
   const [previewRef, setPreviewRef] = useState(null);
   const messagesEndRef = useRef(null);
 
-  const suggestions = [
-    'Create quotation for ABC Constructions with 50 bags cement at ₹420 each',
-    'Generate invoice for XYZ Traders',
+  const [suggestions, setSuggestions] = useState([
+    'Create quotation for a customer with 50 items',
+    'Generate invoice for a customer',
     'Add transport charges of ₹2000',
     'Apply 10% discount on this quotation',
     'Use premium template',
     'Change payment terms to 50% advance',
-  ];
+  ]);
 
   useEffect(() => {
-    // Initialize with welcome message
+    const fetchSuggestions = async () => {
+      try {
+        const result = await aiApi.getDocumentSuggestions();
+        if (result && result.success && result.suggestions) {
+           setSuggestions(result.suggestions);
+        }
+      } catch (err) {
+        console.error('Failed to fetch suggestions:', err);
+      }
+    };
+
+    // Initialize with a simple welcome message
     if (messages.length === 0) {
       setMessages([{
         role: 'assistant',
-        content: `Hello! I'm your AI Document Assistant. I can help you create quotations and invoices using simple natural language.
-
-Just tell me what you need, for example:
-• "Create quotation for ABC Company with 10 laptops at ₹45,000 each"
-• "Generate invoice for XYZ Traders"
-• "Add delivery charges and apply 5% discount"
-
-You can also edit documents by saying things like:
-• "Change cement quantity to 75"
-• "Remove steel rods"
-• "Apply 12% GST"
-
-What would you like to create?`,
+        content: `Hello! I'm your AI Document Assistant. I can help you create and edit quotations and invoices using simple natural language.\n\nJust tell me what you need, or pick one of the suggestions below to get started.`,
         timestamp: new Date(),
       }]);
+      fetchSuggestions();
     }
   }, []);
 
@@ -356,6 +356,40 @@ Is there anything else you'd like to change?`,
       onDocumentGenerated(generatedDocument, documentType);
     }
     alert('Document ready to save! In a full implementation, this would save to the database.');
+  };
+
+  const handleDownload = () => {
+    setDownloading(true);
+    setTimeout(() => {
+      setDownloading(false);
+      alert('Document download initiated! (In a full implementation, this will generate and download a PDF)');
+    }, 1000);
+  };
+
+  const handleMail = async () => {
+    if (!generatedDocument) return;
+    
+    const userMessage = { role: 'user', content: 'Draft an email for this document.', timestamp: new Date() };
+    setMessages(prev => [...prev, userMessage]);
+    
+    setLoading(true);
+    try {
+      const typeStr = documentType === 'invoice' ? 'Invoice' : 'Quotation';
+      const amount = generatedDocument.totalAmount || '0.00';
+      const customerName = generatedDocument.customer?.name || 'Customer';
+      
+      setTimeout(() => {
+        const assistantMessage = {
+          role: 'assistant',
+          content: `Here is a draft email you can use:\n\n**Subject:** Your ${typeStr} from our Company\n\n**Body:**\nDear ${customerName},\n\nPlease find your ${typeStr} attached. The total amount is ₹${amount}.\n\nLet us know if you have any questions.\n\nBest regards,\nYour Team`,
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, assistantMessage]);
+        setLoading(false);
+      }, 1200);
+    } catch(e) {
+      setLoading(false);
+    }
   };
 
   return (
@@ -680,12 +714,16 @@ Is there anything else you'd like to change?`,
                 Save
               </button>
               <button
-                className="px-4 py-2.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors"
+                onClick={handleDownload}
+                disabled={downloading}
+                className="px-4 py-2.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center"
               >
-                <Download size={16} />
+                {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
               </button>
               <button
-                className="px-4 py-2.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors"
+                onClick={handleMail}
+                disabled={loading}
+                className="px-4 py-2.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center"
               >
                 <Mail size={16} />
               </button>

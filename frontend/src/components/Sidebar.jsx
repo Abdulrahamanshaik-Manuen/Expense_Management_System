@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
+import API from '../services/api';
 import {
   LayoutDashboard,
   DollarSign,
@@ -20,6 +21,27 @@ import {
 const Sidebar = ({ isOpen, onClose }) => {
   const userString = localStorage.getItem('user');
   const user = userString ? JSON.parse(userString) : { name: 'Universal User', role: 'admin' };
+  const [activeCompany, setActiveCompany] = useState(null);
+
+  useEffect(() => {
+    const loadCompany = () => {
+      try {
+        const cached = localStorage.getItem('cachedCompanies');
+        if (cached) {
+          const companies = JSON.parse(cached);
+          const activeId = localStorage.getItem('selectedCompanyId');
+          const found = companies.find(c => c._id === activeId) || companies[0];
+          if (found) setActiveCompany(found);
+        }
+      } catch (err) {
+        console.error('Error reading company cache in sidebar:', err);
+      }
+    };
+    loadCompany();
+
+    window.addEventListener('company-changed', loadCompany);
+    return () => window.removeEventListener('company-changed', loadCompany);
+  }, []);
 
   const navItems = [
     { name: 'Home', path: '/', icon: <LayoutDashboard size={20} /> },
@@ -53,13 +75,15 @@ const Sidebar = ({ isOpen, onClose }) => {
     } lg:static lg:translate-x-0 lg:h-screen lg:sticky lg:top-0 lg:shadow-xl`}>
       {/* Brand Logo & Mobile Close Button */}
       <div className="p-5 sm:p-6 border-b border-slate-900 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 bg-gradient-to-tr from-blue-600 to-indigo-500 rounded-xl flex items-center justify-center font-bold text-white shadow-lg shadow-blue-500/30 animate-pulse shrink-0">
-            E
-          </div>
-          <div>
-            <h1 className="font-extrabold text-base sm:text-lg leading-none tracking-tight text-white">Expense</h1>
-            <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
+        <div className="flex items-center gap-3 min-w-0">
+          <img
+            src={activeCompany?.logoSquareUrl || activeCompany?.logoUrl || '/logo.png'}
+            alt={activeCompany?.companyName || 'Logo'}
+            className="w-9 h-9 object-contain rounded-xl bg-white p-0.5 shadow-lg border border-slate-800 shrink-0"
+          />
+          <div className="min-w-0">
+            <h1 className="font-extrabold text-base sm:text-lg leading-none tracking-tight text-white truncate">Expense</h1>
+            <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 block truncate">
               Management System
             </span>
           </div>
@@ -79,6 +103,7 @@ const Sidebar = ({ isOpen, onClose }) => {
           <NavLink
             key={item.name}
             to={item.path}
+            end
             onClick={onClose}
             className={({ isActive }) =>
               `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group text-xs font-bold uppercase tracking-wider ${isActive

@@ -71,11 +71,11 @@ export const getFinancialInsights = async (req, res) => {
 
     const filteredExpenses = startDate || endDate
       ? expenses.filter(e => {
-          const expenseDate = new Date(e.date);
-          if (startDate && expenseDate < new Date(startDate)) return false;
-          if (endDate && expenseDate > new Date(endDate)) return false;
-          return true;
-        })
+        const expenseDate = new Date(e.date);
+        if (startDate && expenseDate < new Date(startDate)) return false;
+        if (endDate && expenseDate > new Date(endDate)) return false;
+        return true;
+      })
       : expenses;
 
     const totalExpenses = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
@@ -430,7 +430,7 @@ import DocumentAIService from '../ai/DocumentAIService.js';
 export const generateDocument = async (req, res) => {
   try {
     const { prompt, documentType, options } = req.body;
-    
+
     if (!prompt) {
       return res.status(400).json({ message: 'Prompt is required' });
     }
@@ -452,7 +452,7 @@ export const generateDocument = async (req, res) => {
 export const editDocument = async (req, res) => {
   try {
     const { documentId, editPrompt, documentType } = req.body;
-    
+
     if (!documentId || !editPrompt) {
       return res.status(400).json({ message: 'Document ID and edit prompt are required' });
     }
@@ -470,7 +470,7 @@ export const editDocument = async (req, res) => {
 export const matchProducts = async (req, res) => {
   try {
     const { searchTerms } = req.body;
-    
+
     if (!searchTerms || !Array.isArray(searchTerms)) {
       return res.status(400).json({ message: 'Search terms array is required' });
     }
@@ -488,7 +488,7 @@ export const matchProducts = async (req, res) => {
 export const searchCustomers = async (req, res) => {
   try {
     const { q } = req.query;
-    
+
     if (!q) {
       return res.status(400).json({ message: 'Search query is required' });
     }
@@ -518,7 +518,7 @@ export const getDocumentSuggestions = async (req, res) => {
 export const generateDocumentEmail = async (req, res) => {
   try {
     const { documentId, documentType, options } = req.body;
-    
+
     if (!documentId || !documentType) {
       return res.status(400).json({ message: 'Document ID and type are required' });
     }
@@ -536,7 +536,7 @@ export const generateDocumentEmail = async (req, res) => {
 export const saveDocument = async (req, res) => {
   try {
     const { documentData, documentType } = req.body;
-    
+
     if (!documentData) {
       return res.status(400).json({ message: 'Document data is required' });
     }

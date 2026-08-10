@@ -24,345 +24,10 @@ import {
   Trash2
 } from 'lucide-react';
 
-const INITIAL_QUOTATIONS = [
-  {
-    id: 'Q-2024-0056',
-    vendor: 'Tech Solutions Pvt. Ltd.',
-    clientName: 'Amit Verma',
-    clientPhone: '+91-987-654-3210',
-    clientEmail: 'amit.verma@techsolutions.com',
-    clientAddress: '404, Tech Park, Phase-1, Guntur-522002',
-    date: '2024-05-20',
-    validUntil: '2024-05-30',
-    items: [
-      { service: 'Web Application Development & SEO setup', quantity: 1, rate: 30000 },
-      { service: 'Cloud Server Configuration & Deployment', quantity: 1, rate: 15000 }
-    ],
-    amount: 45000,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0055',
-    vendor: 'Creative Minds',
-    clientName: 'Sanjay Kumar',
-    clientPhone: '+91-987-001-2345',
-    clientEmail: 'sanjay@creativeminds.in',
-    clientAddress: 'Vaarahi Enclave, 2nd Floor, Brodipet, Guntur-2',
-    date: '2024-05-18',
-    validUntil: '2024-05-28',
-    items: [
-      { service: 'Brand Logo Design & Corporate Identity', quantity: 1, rate: 12500 },
-      { service: 'Responsive landing Page Design', quantity: 1, rate: 10000 }
-    ],
-    amount: 22500,
-    status: 'Pending'
-  },
-  {
-    id: 'Q-2024-0054',
-    vendor: 'Office Needs Co.',
-    clientName: 'Priya Reddy',
-    clientPhone: '+91-988-555-1234',
-    clientEmail: 'priya@officeneeds.com',
-    clientAddress: '123, Business Park, 3rd Floor, MG Road, Guntur-522001',
-    date: '2024-05-16',
-    validUntil: '2024-05-26',
-    items: [
-      { service: 'Office Stationary Packs', quantity: 5, rate: 1550 },
-      { service: 'Ergonomic Executive Office Chairs', quantity: 2, rate: 2500 }
-    ],
-    amount: 12750,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0053',
-    vendor: 'Prime Suppliers',
-    clientName: 'Anil Gupta',
-    clientPhone: '+91-995-111-9999',
-    clientEmail: 'anil@primesuppliers.co.in',
-    clientAddress: 'Subhash Road, Kothapet, Guntur-522001',
-    date: '2024-05-15',
-    validUntil: '2024-05-25',
-    items: [
-      { service: 'Enterprise Dedicated Server Rack Hosting (1 Year)', quantity: 1, rate: 78900 }
-    ],
-    amount: 78900,
-    status: 'Accepted'
-  },
-  {
-    id: 'Q-2024-0052',
-    vendor: 'Global Traders',
-    clientName: 'Vikram Singh',
-    clientPhone: '+91-912-345-6789',
-    clientEmail: 'vikram.singh@globaltraders.com',
-    clientAddress: 'Plot 89, Port Road, Guntur-522015',
-    date: '2024-05-13',
-    validUntil: '2024-05-23',
-    items: [
-      { service: 'Logistics Distribution & Bulk Freight Shipping Services', quantity: 1, rate: 33600 }
-    ],
-    amount: 33600,
-    status: 'Rejected'
-  },
-  {
-    id: 'Q-2024-0051',
-    vendor: 'IT Hub Solutions',
-    clientName: 'Rajesh Naidu',
-    clientPhone: '+91-984-802-2334',
-    clientEmail: 'rajesh@ithubsolutions.net',
-    clientAddress: 'Ring Road Junction, Guntur-522006',
-    date: '2024-05-10',
-    validUntil: '2024-05-20',
-    items: [
-      { service: 'Managed Firewall & Network Router Configurations', quantity: 2, rate: 28000 }
-    ],
-    amount: 56000,
-    status: 'Accepted'
-  },
-  {
-    id: 'Q-2024-0050',
-    vendor: 'Stationery World',
-    clientName: 'Kalyan Chakravarthy',
-    clientPhone: '+91-900-333-8888',
-    clientEmail: 'kalyan@stationeryworld.co',
-    clientAddress: 'Bazar Street, Brodipet, Guntur-522002',
-    date: '2024-05-08',
-    validUntil: '2024-05-18',
-    items: [
-      { service: 'Premium Quality GSM 80 A4 Printer Paper Reams', quantity: 10, rate: 645 }
-    ],
-    amount: 6450,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0049',
-    vendor: 'Build Right Pvt. Ltd.',
-    clientName: 'Ramesh Babu',
-    clientPhone: '+91-944-012-3456',
-    clientEmail: 'ramesh@buildright.com',
-    clientAddress: 'Amaravathi Road, Gorantla, Guntur-522034',
-    date: '2024-05-06',
-    validUntil: '2024-05-16',
-    items: [
-      { service: 'Office Renovation & Modular Desk Cabin Partitions', quantity: 1, rate: 125000 }
-    ],
-    amount: 125000,
-    status: 'Pending'
-  },
-  {
-    id: 'Q-2024-0048',
-    vendor: 'Digital Point',
-    clientName: 'Suresh Kumar',
-    clientPhone: '+91-986-666-7777',
-    clientEmail: 'suresh@digitalpoint.in',
-    clientAddress: 'Beside HDFC Bank, Kothapet, Guntur-522001',
-    date: '2024-05-04',
-    validUntil: '2024-05-14',
-    items: [
-      { service: 'Targeted PPC Ads Leads Campaign Setup & Copywriting', quantity: 1, rate: 18700 }
-    ],
-    amount: 18700,
-    status: 'Accepted'
-  },
-  {
-    id: 'Q-2024-0047',
-    vendor: 'Green Energy Co.',
-    clientName: 'Nageswara Rao',
-    clientPhone: '+91-950-222-1111',
-    clientEmail: 'nageswararao@greenenergy.org',
-    clientAddress: 'Tenali Road, Guntur-522020',
-    date: '2024-05-02',
-    validUntil: '2024-05-12',
-    items: [
-      { service: 'Industrial Solar Plant Mechanical Design & Consulting', quantity: 1, rate: 64300 }
-    ],
-    amount: 64300,
-    status: 'Rejected'
-  },
-  
-  // Extra 14 entries to total 24 entries and match exact card values
-  {
-    id: 'Q-2024-0046',
-    vendor: 'Apex Industries',
-    clientName: 'J. Srinivas',
-    clientPhone: '+91-998-998-1122',
-    clientEmail: 'srinivas@apexind.com',
-    clientAddress: 'Auto Nagar Phase-3, Guntur-522007',
-    date: '2024-04-30',
-    validUntil: '2024-05-10',
-    items: [{ service: 'Fabricated Steel Structures Design Consult', quantity: 1, rate: 89000 }],
-    amount: 89000,
-    status: 'Accepted'
-  },
-  {
-    id: 'Q-2024-0045',
-    vendor: 'Orion Systems',
-    clientName: 'Venkat Rao',
-    clientPhone: '+91-987-123-0987',
-    clientEmail: 'venkat@orionsys.com',
-    clientAddress: 'L.B. Nagar, Guntur-522004',
-    date: '2024-04-28',
-    validUntil: '2024-05-08',
-    items: [{ service: 'IT Infrastructure Networking Audit Service', quantity: 1, rate: 15000 }],
-    amount: 15000,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0044',
-    vendor: 'Zenith Enterprises',
-    clientName: 'M. Krishna',
-    clientPhone: '+91-990-880-7700',
-    clientEmail: 'krishna@zenithent.in',
-    clientAddress: 'Arundelpet 4th Line, Guntur-522002',
-    date: '2024-04-25',
-    validUntil: '2024-05-05',
-    items: [{ service: 'Consultancy Service: ISO Audit Prep', quantity: 1, rate: 43000 }],
-    amount: 43000,
-    status: 'Pending'
-  },
-  {
-    id: 'Q-2024-0043',
-    vendor: 'Horizon Traders',
-    clientName: 'Satish Kumar',
-    clientPhone: '+91-917-771-2233',
-    clientEmail: 'satish@horizontraders.com',
-    clientAddress: 'Pattabhipuram Main Road, Guntur-522006',
-    date: '2024-04-22',
-    validUntil: '2024-05-02',
-    items: [{ service: 'Bulk Office Electronics Equipment supply', quantity: 1, rate: 67000 }],
-    amount: 67000,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0042',
-    vendor: 'Vertex Solutions',
-    clientName: 'Ch. Prasad',
-    clientPhone: '+91-944-123-5566',
-    clientEmail: 'prasad@vertexsol.co',
-    clientAddress: 'Syndicate Bank Colony, Guntur-522007',
-    date: '2024-04-20',
-    validUntil: '2024-04-30',
-    items: [{ service: 'CRM Custom Dashboard Software Modules', quantity: 1, rate: 31500 }],
-    amount: 31500,
-    status: 'Accepted'
-  },
-  {
-    id: 'Q-2024-0041',
-    vendor: 'Alpha & Omega Co.',
-    clientName: 'A. Subba Rao',
-    clientPhone: '+91-984-909-8877',
-    clientEmail: 'subbarao@alphaomega.com',
-    clientAddress: 'G.T. Road, Kothapet, Guntur-522001',
-    date: '2024-04-18',
-    validUntil: '2024-04-28',
-    items: [{ service: 'Business Accounting Integration & Support', quantity: 1, rate: 98000 }],
-    amount: 98000,
-    status: 'Accepted'
-  },
-  {
-    id: 'Q-2024-0040',
-    vendor: 'Matrix Corp',
-    clientName: 'Srinivas Reddy',
-    clientPhone: '+91-998-505-4321',
-    clientEmail: 'srinivas@matrixcorp.net',
-    clientAddress: 'Syama Prasad Nagar, Guntur-522006',
-    date: '2024-04-15',
-    validUntil: '2024-04-25',
-    items: [{ service: 'Database migration & cloud integration', quantity: 1, rate: 54200 }],
-    amount: 54200,
-    status: 'Pending'
-  },
-  {
-    id: 'Q-2024-0039',
-    vendor: 'Quantum Logistics',
-    clientName: 'Md. Ali',
-    clientPhone: '+91-901-020-3040',
-    clientEmail: 'ali@quantumlog.com',
-    clientAddress: 'Vidya Nagar 1st Lane, Guntur-522007',
-    date: '2024-04-12',
-    validUntil: '2024-04-22',
-    items: [{ service: 'Supply Chain Optimization Consultation Package', quantity: 1, rate: 120000 }],
-    amount: 120000,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0038',
-    vendor: 'Genesis Tech',
-    clientName: 'T. Harish',
-    clientPhone: '+91-995-995-1234',
-    clientEmail: 'harish@genesistech.org',
-    clientAddress: 'Koritepadu, Guntur-522007',
-    date: '2024-04-10',
-    validUntil: '2024-04-20',
-    items: [{ service: 'Software Quality Testing Services & Auditing', quantity: 1, rate: 25400 }],
-    amount: 25400,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0037',
-    vendor: 'Phoenix Co.',
-    clientName: 'D. Anil Kumar',
-    clientPhone: '+91-988-512-3450',
-    clientEmail: 'anil@phoenixco.com',
-    clientAddress: 'Lakshmipuram 5th line, Guntur-522007',
-    date: '2024-04-08',
-    validUntil: '2024-04-18',
-    items: [{ service: 'Brand PR & Digital Outreach Campaign (1 Month)', quantity: 1, rate: 75000 }],
-    amount: 75000,
-    status: 'Pending'
-  },
-  {
-    id: 'Q-2024-0036',
-    vendor: 'Delta Partners',
-    clientName: 'K. Srinivasa Rao',
-    clientPhone: '+91-944-044-8899',
-    clientEmail: 'ksrao@deltapartners.co',
-    clientAddress: 'Chandramouli Nagar, Guntur-522007',
-    date: '2024-04-05',
-    validUntil: '2024-04-15',
-    items: [{ service: 'Tax Audit Structuring Services', quantity: 1, rate: 19200 }],
-    amount: 19200,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0035',
-    vendor: 'Echo Dynamics',
-    clientName: 'G. Madhav',
-    clientPhone: '+91-984-888-9990',
-    clientEmail: 'madhav@echodynamics.com',
-    clientAddress: 'Nallapadu Road, Guntur-522005',
-    date: '2024-04-02',
-    validUntil: '2024-04-12',
-    items: [{ service: 'Dynamic Content Marketing Services', quantity: 1, rate: 38500 }],
-    amount: 38500,
-    status: 'Pending'
-  },
-  {
-    id: 'Q-2024-0034',
-    vendor: 'Sigma Solutions',
-    clientName: 'P. Venu Gopal',
-    clientPhone: '+91-996-333-2211',
-    clientEmail: 'venu@sigmasol.com',
-    clientAddress: 'Nagarjuna Nagar, Guntur-522510',
-    date: '2024-03-30',
-    validUntil: '2024-04-09',
-    items: [{ service: 'Corporate Cybersecurity Risk Audits', quantity: 1, rate: 51000 }],
-    amount: 51000,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0033',
-    vendor: 'Infinity Web',
-    clientName: 'B. R. Naidu',
-    clientPhone: '+91-988-500-1122',
-    clientEmail: 'brnaidu@infinityweb.in',
-    clientAddress: 'Guntur Vary Road, Pedakakani, Guntur-522509',
-    date: '2024-03-28',
-    validUntil: '2024-04-07',
-    items: [{ service: 'E-commerce Custom Portal & Payments Setup', quantity: 1, rate: 92000 }],
-    amount: 92000,
-    status: 'Sent'
-  }
-];
+export const formatQuotationId = (id) => {
+  if (!id) return '';
+  return String(id).replace(/^Q-(\d{4})-(\d+)$/i, 'Q$1$2').replace(/^Q-(\d+)$/i, 'Q$1');
+};
 
 const Quotation = () => {
   // Active company state (for invoice template logo/header)
@@ -383,8 +48,25 @@ const Quotation = () => {
     fetchActiveCompany();
   }, []);
 
-  // Master Quotations list
-  const [quotations, setQuotations] = useState(INITIAL_QUOTATIONS);
+  // Master Quotations list fetched from MongoDB database
+  const [quotations, setQuotations] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchQuotations = async () => {
+    try {
+      setLoading(true);
+      const res = await API.get('/quotations');
+      setQuotations(res.data || []);
+    } catch (err) {
+      console.error('Failed to fetch quotations from database:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchQuotations();
+  }, []);
 
   // Filter toolbar states
   const [searchQuery, setSearchQuery] = useState('');
@@ -521,7 +203,7 @@ const Quotation = () => {
   };
 
   // Handle form submission (Create or Edit)
-  const handleFormSubmit = (e) => {
+  const handleFormSubmit = async (e) => {
     e.preventDefault();
     if (!formVendor || !formDate || !formValidUntil) {
       alert('Please fill out all fields.');
@@ -544,73 +226,79 @@ const Quotation = () => {
 
     const calculatedAmount = compiledItems.reduce((sum, item) => sum + (item.quantity * item.rate), 0);
 
-    if (isEditing && selectedQuote) {
-      // Edit existing quotation
-      setQuotations(prev =>
-        prev.map(q =>
-          q.id === selectedQuote.id
-            ? {
-                ...q,
-                vendor: formVendor,
-                clientName: formClientName,
-                clientPhone: formClientPhone,
-                clientEmail: formClientEmail,
-                clientAddress: formClientAddress,
-                date: formDate,
-                validUntil: formValidUntil,
-                items: compiledItems,
-                amount: calculatedAmount,
-                status: formStatus
-              }
-            : q
-        )
-      );
-    } else {
-      // Generate new sequential Quote ID Q-2024-XXXX
-      const currentYear = new Date(formDate).getFullYear();
-      
-      // Get maximum existing suffix index
-      const ids = quotations.map(q => {
-        const parts = q.id.split('-');
-        return parts.length === 3 ? parseInt(parts[2]) : 0;
-      });
-      const maxId = ids.length > 0 ? Math.max(...ids) : 56;
-      const nextId = String(maxId + 1).padStart(4, '0');
-      const newQuoteId = `Q-${currentYear}-${nextId}`;
+    const payload = {
+      vendor: formVendor,
+      clientName: formClientName,
+      customerName: formClientName,
+      clientPhone: formClientPhone,
+      customerPhone: formClientPhone,
+      clientEmail: formClientEmail,
+      customerEmail: formClientEmail,
+      clientAddress: formClientAddress,
+      customerAddress: formClientAddress,
+      date: formDate,
+      validUntil: formValidUntil,
+      items: compiledItems,
+      amount: calculatedAmount,
+      totalAmount: calculatedAmount,
+      status: formStatus
+    };
 
-      const newQuote = {
-        id: newQuoteId,
-        vendor: formVendor,
-        clientName: formClientName,
-        clientPhone: formClientPhone,
-        clientEmail: formClientEmail,
-        clientAddress: formClientAddress,
-        date: formDate,
-        validUntil: formValidUntil,
-        items: compiledItems,
-        amount: calculatedAmount,
-        status: formStatus
-      };
-
-      setQuotations(prev => [newQuote, ...prev]);
+    try {
+      if (isEditing && selectedQuote) {
+        const targetId = selectedQuote._id || selectedQuote.id;
+        const res = await API.put(`/quotations/${targetId}`, payload);
+        const updated = res.data;
+        setQuotations(prev => prev.map(q => ((q._id === updated._id || q.id === updated.id) ? updated : q)));
+      } else {
+        const res = await API.post('/quotations', payload);
+        const created = res.data;
+        setQuotations(prev => [created, ...prev]);
+      }
+      setShowFormModal(false);
+      setSelectedQuote(null);
+    } catch (err) {
+      console.error('Failed to save quotation:', err);
+      alert('Error saving quotation to MongoDB database.');
     }
-
-    setShowFormModal(false);
-    setSelectedQuote(null);
   };
 
   // Handle deletion of quotation
-  const handleDeleteQuote = (id) => {
-    if (window.confirm(`Are you sure you want to delete quotation ${id}?`)) {
-      setQuotations(prev => prev.filter(q => q.id !== id));
-      setDropdownIndex(null);
-      // Adjust pagination page if necessary
-      const newTotal = quotations.length - 1;
-      const totalPages = Math.ceil(newTotal / pageSize);
-      if (currentPage > totalPages && totalPages > 0) {
-        setCurrentPage(totalPages);
+  const handleDeleteQuote = async (quote) => {
+    const targetId = typeof quote === 'object' ? (quote._id || quote.id) : quote;
+    const displayId = typeof quote === 'object' ? quote.id : quote;
+    if (window.confirm(`Are you sure you want to delete quotation ${displayId}?`)) {
+      try {
+        await API.delete(`/quotations/${targetId}`);
+        setQuotations(prev => prev.filter(q => q._id !== targetId && q.id !== targetId && q.id !== displayId));
+        setDropdownIndex(null);
+        const newTotal = quotations.length - 1;
+        const totalPages = Math.ceil(newTotal / pageSize);
+        if (currentPage > totalPages && totalPages > 0) {
+          setCurrentPage(totalPages);
+        }
+      } catch (err) {
+        console.error('Failed to delete quotation:', err);
+        alert('Error deleting quotation from MongoDB database.');
       }
     }
+  };
+
+  // Handle cycling status
+  const handleCycleStatus = async (quote) => {
+    const statuses = ['Sent', 'Pending', 'Accepted', 'Rejected'];
+    const nextStatusIdx = (statuses.indexOf(quote.status) + 1) % statuses.length;
+    const nextStatus = statuses[nextStatusIdx];
+    const targetId = quote._id || quote.id;
+    try {
+      const res = await API.put(`/quotations/${targetId}`, { status: nextStatus });
+      const updated = res.data;
+      setQuotations(prev => prev.map(q => ((q._id === updated._id || q.id === updated.id) ? updated : q)));
+    } catch (err) {
+      console.error('Failed to cycle status:', err);
+      setQuotations(prev => prev.map(q => q.id === quote.id ? { ...q, status: nextStatus } : q));
+    }
+    setDropdownIndex(null);
   };
 
   // Filter Logic
@@ -875,7 +563,7 @@ const Quotation = () => {
                       
                       {/* Quote No */}
                       <td className="px-6 py-4 font-bold text-[#0b5c3a] dark:text-emerald-400 font-mono tracking-wide">
-                        {quote.id}
+                        {formatQuotationId(quote.id)}
                       </td>
 
                       {/* Vendor */}
@@ -949,23 +637,14 @@ const Quotation = () => {
                                 />
                                 <div className="absolute right-0 mt-1 w-28 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-20 dark:bg-slate-800 dark:border-slate-700 text-left">
                                   <button
-                                    onClick={() => handleDeleteQuote(quote.id)}
+                                    onClick={() => handleDeleteQuote(quote)}
                                     className="w-full px-3 py-2 text-xs text-red-650 hover:bg-rose-50 dark:hover:bg-rose-950/20 dark:text-rose-450 hover:text-red-700 flex items-center gap-1.5 cursor-pointer font-semibold"
                                   >
                                     <Trash size={12} />
                                     Delete
                                   </button>
                                   <button
-                                    onClick={() => {
-                                      // Toggle status shortcut
-                                      const statuses = ['Sent', 'Pending', 'Accepted', 'Rejected'];
-                                      const nextStatusIdx = (statuses.indexOf(quote.status) + 1) % statuses.length;
-                                      const nextStatus = statuses[nextStatusIdx];
-                                      setQuotations(prev =>
-                                        prev.map(q => q.id === quote.id ? { ...q, status: nextStatus } : q)
-                                      );
-                                      setDropdownIndex(null);
-                                    }}
+                                    onClick={() => handleCycleStatus(quote)}
                                     className="w-full px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 dark:text-slate-350 dark:hover:bg-slate-700 flex items-center gap-1.5 cursor-pointer"
                                   >
                                     Cycle Status
@@ -1069,7 +748,7 @@ const Quotation = () => {
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                {isEditing ? `Edit Quotation - ${selectedQuote?.id}` : 'Create New Quotation'}
+                {isEditing ? `Edit Quotation - ${formatQuotationId(selectedQuote?.id)}` : 'Create New Quotation'}
               </h3>
               <button
                 type="button"
@@ -1416,7 +1095,7 @@ const Quotation = () => {
                       <span className="font-bold text-slate-500 min-w-[75px] dark:text-slate-400">Quote No</span>
                       <span className="text-slate-400 mr-1">:</span>
                       <span className="flex-1 pb-0.5 border-b border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {selectedQuote.id}
+                        {formatQuotationId(selectedQuote.id)}
                       </span>
                     </div>
                   </div>

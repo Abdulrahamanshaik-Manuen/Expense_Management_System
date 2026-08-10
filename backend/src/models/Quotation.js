@@ -7,9 +7,15 @@ const quotationSchema = new mongoose.Schema(
       required: true,
       unique: true,
     },
+    vendor: {
+      type: String,
+      default: '',
+    },
     customerName: {
       type: String,
-      required: true,
+    },
+    clientName: {
+      type: String,
     },
     customerCompany: {
       type: String,
@@ -17,23 +23,40 @@ const quotationSchema = new mongoose.Schema(
     customerPhone: {
       type: String,
     },
+    clientPhone: {
+      type: String,
+    },
     customerEmail: {
       type: String,
-      required: true,
+    },
+    clientEmail: {
+      type: String,
     },
     customerAddress: {
+      type: String,
+    },
+    clientAddress: {
       type: String,
     },
     customerGst: {
       type: String,
     },
+    date: {
+      type: Date,
+      default: Date.now,
+    },
+    validUntil: {
+      type: Date,
+    },
     items: [
       {
-        name: { type: String, required: true },
+        service: { type: String },
+        name: { type: String },
         description: { type: String },
         quantity: { type: Number, required: true, default: 1 },
         unit: { type: String, default: 'pcs' },
-        price: { type: Number, required: true },
+        rate: { type: Number, default: 0 },
+        price: { type: Number, default: 0 },
         discount: { type: Number, default: 0 },
         taxRate: { type: Number, default: 18 },
         hsn: { type: String },
@@ -42,7 +65,7 @@ const quotationSchema = new mongoose.Schema(
     ],
     subtotal: {
       type: Number,
-      required: true,
+      default: 0,
     },
     discountAmount: {
       type: Number,
@@ -50,14 +73,15 @@ const quotationSchema = new mongoose.Schema(
     },
     taxAmount: {
       type: Number,
-      required: true,
+      default: 0,
     },
     totalAmount: {
       type: Number,
-      required: true,
+      default: 0,
     },
-    validUntil: {
-      type: Date,
+    amount: {
+      type: Number,
+      default: 0,
     },
     paymentTerms: {
       type: String,
@@ -70,8 +94,8 @@ const quotationSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['Draft', 'Sent', 'Accepted', 'Rejected', 'Expired'],
-      default: 'Draft',
+      enum: ['Draft', 'Sent', 'Pending', 'Accepted', 'Rejected', 'Expired'],
+      default: 'Sent',
     },
     template: {
       type: String,
@@ -83,12 +107,12 @@ const quotationSchema = new mongoose.Schema(
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      required: false,
     },
     companyId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'CompanySetting',
-      default: '6a0d837fd7ace7063e6a8379',
+      required: false,
     },
   },
   {

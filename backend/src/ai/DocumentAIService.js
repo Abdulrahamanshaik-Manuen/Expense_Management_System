@@ -19,7 +19,7 @@ class DocumentAIService {
     const count = await Quotation.countDocuments({
       createdAt: { $gte: new Date(`${year}-01-01`) }
     });
-    return `Q-${year}-${String(count + 1).padStart(4, '0')}`;
+    return `Q${year}${String(count + 1).padStart(4, '0')}`;
   }
 
   /**
@@ -105,9 +105,9 @@ class DocumentAIService {
       const products = await this.getProductsContext();
       const customerContext = await this.getCustomerContext(options.customerName);
       const recentDocuments = await this.getRecentDocuments(documentType, options.referenceQuotation);
-      
+
       // Build the prompt
-      const { systemPrompt, userPrompt: builtPrompt, schema } = 
+      const { systemPrompt, userPrompt: builtPrompt, schema } =
         this.buildDocumentPrompt(userPrompt, documentType, { products, customerContext, recentDocuments, options });
 
       // Call AI
@@ -157,7 +157,7 @@ class DocumentAIService {
    */
   async editDocument(documentId, editPrompt, documentType) {
     try {
-      const document = documentType === 'invoice' 
+      const document = documentType === 'invoice'
         ? await SaleInvoice.findById(documentId)
         : await Quotation.findById(documentId);
 
@@ -166,7 +166,7 @@ class DocumentAIService {
       }
 
       const documentData = this.convertToEditableFormat(document, documentType);
-      
+
       const { systemPrompt, userPrompt } = this.buildEditPrompt(editPrompt, documentData, documentType);
 
       const result = await aiService.generateJSON(userPrompt, {
@@ -188,7 +188,7 @@ class DocumentAIService {
       });
 
       const parsed = this.parseDocumentResponse(result.data, documentType);
-      
+
       if (!parsed || !parsed.changes) {
         return { success: false, error: 'Failed to parse edit response' };
       }
@@ -259,7 +259,7 @@ class DocumentAIService {
    */
   async getRecentDocuments(documentType, referenceId) {
     const Model = documentType === 'invoice' ? SaleInvoice : Quotation;
-    
+
     let query = {};
     if (referenceId) {
       query._id = { $ne: referenceId };
@@ -289,9 +289,9 @@ class DocumentAIService {
 
     for (const term of searchTerms) {
       const lowerTerm = term.toLowerCase();
-      
+
       // Exact match
-      let exact = products.find(p => 
+      let exact = products.find(p =>
         p.name.toLowerCase() === lowerTerm ||
         p.name.toLowerCase().includes(lowerTerm)
       );
@@ -304,10 +304,10 @@ class DocumentAIService {
         });
       } else {
         // Fuzzy match
-        const fuzzy = products.find(p => 
+        const fuzzy = products.find(p =>
           p.name.toLowerCase().includes(lowerTerm.split(' ')[0])
         );
-        
+
         if (fuzzy) {
           matched.push({
             product: fuzzy,
@@ -521,7 +521,7 @@ Return JSON:
    */
   parseDocumentResponse(data, documentType) {
     if (!data) return null;
-    
+
     try {
       if (typeof data === 'string') {
         const jsonMatch = data.match(/\{[\s\S]*\}/);
@@ -543,7 +543,7 @@ Return JSON:
 
     for (const item of (document.items || [])) {
       const matched = await this.matchProducts([item.name]);
-      
+
       if (matched.length > 0 && matched[0].confidence > 0.5) {
         const product = matched[0].product;
         enrichedItems.push({
@@ -576,7 +576,7 @@ Return JSON:
       const quantity = item.quantity || 1;
       const price = item.price || 0;
       const discountPercent = item.discount || 0;
-      
+
       const baseAmount = quantity * price;
       const discountAmount = baseAmount * (discountPercent / 100);
       const afterDiscount = baseAmount - discountAmount;
@@ -695,8 +695,8 @@ Return JSON:
    */
   getSuggestions() {
     return [
-      'Create quotation for ABC Constructions with 50 bags cement at ₹420',
-      'Generate invoice for XYZ Traders',
+      'Create quotation for a customer with 50 bags cement at ₹420',
+      'Generate invoice for a new client',
       'Add transport charges of ₹2000',
       'Apply 10% discount on this quotation',
       'Change payment terms to 50% advance',
