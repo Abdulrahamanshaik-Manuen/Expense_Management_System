@@ -3,32 +3,38 @@ import { Sparkles, Menu } from 'lucide-react';
 import API from '../services/api';
 
 const Header = ({ onToggleMobileMenu }) => {
-  const [companies, setCompanies] = useState([]);
-  const [selectedCompanyId, setSelectedCompanyId] = useState('');
-
-  // Helper to extract initials
-  const getInitials = (name) => {
-    if (!name) return 'S';
-    const words = name.trim().split(/\s+/);
-    if (words.length >= 2) {
-      return (words[0][0] + words[1][0]).toUpperCase();
+  const getInitialCompanies = () => {
+    try {
+      const cached = localStorage.getItem('cachedCompanies');
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
     }
-    return words[0][0].toUpperCase();
   };
+
+  const [companies, setCompanies] = useState(getInitialCompanies);
+  const [selectedCompanyId, setSelectedCompanyId] = useState(localStorage.getItem('selectedCompanyId') || '');
+  const [loading, setLoading] = useState(companies.length === 0);
 
   const fetchCompanies = async () => {
     try {
       const res = await API.get('/settings');
-      setCompanies(res.data);
-      const activeId = localStorage.getItem('selectedCompanyId');
-      if (activeId) {
-        setSelectedCompanyId(activeId);
-      } else if (res.data.length > 0) {
-        localStorage.setItem('selectedCompanyId', res.data[0]._id);
-        setSelectedCompanyId(res.data[0]._id);
+      if (res.data && res.data.length > 0) {
+        setCompanies(res.data);
+        localStorage.setItem('cachedCompanies', JSON.stringify(res.data));
+        
+        const activeId = localStorage.getItem('selectedCompanyId');
+        if (activeId && res.data.some(c => c._id === activeId)) {
+          setSelectedCompanyId(activeId);
+        } else {
+          localStorage.setItem('selectedCompanyId', res.data[0]._id);
+          setSelectedCompanyId(res.data[0]._id);
+        }
       }
     } catch (err) {
       console.error('Failed to fetch companies in header:', err);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -51,6 +57,7 @@ const Header = ({ onToggleMobileMenu }) => {
     const newId = e.target.value;
     localStorage.setItem('selectedCompanyId', newId);
     setSelectedCompanyId(newId);
+    window.dispatchEvent(new CustomEvent('company-changed', { detail: newId }));
     window.location.reload();
   };
 
@@ -78,23 +85,11 @@ const Header = ({ onToggleMobileMenu }) => {
       <div className="flex items-center gap-2 sm:gap-3.5 bg-slate-50/50 hover:bg-slate-50 border border-slate-200 p-1.5 sm:p-2.5 pl-2.5 sm:pl-4 pr-2.5 sm:pr-5 rounded-2xl shadow-sm transition-all duration-200 select-none shrink-0">
         {/* Avatar / Uncropped Company Logo Container */}
         <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center font-black text-white text-xs sm:text-sm shadow-sm shrink-0 overflow-hidden p-0.5">
-          {activeCompany && activeCompany.logoSquareUrl ? (
-            <img 
-              src={activeCompany.logoSquareUrl} 
-              alt={activeCompany.companyName} 
-              className="w-full h-full object-contain rounded-lg" 
-            />
-          ) : activeCompany && activeCompany.logoUrl ? (
-            <img 
-              src={activeCompany.logoUrl} 
-              alt={activeCompany.companyName} 
-              className="w-full h-full object-contain p-0.5 rounded-lg" 
-            />
-          ) : (
-            <div className="w-full h-full bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center font-bold text-white text-xs sm:text-sm">
-              <span>{activeCompany ? getInitials(activeCompany.companyName) : 'SU'}</span>
-            </div>
-          )}
+          <img 
+            src={activeCompany?.logoSquareUrl || activeCompany?.logoUrl || '/logo.png'} 
+            alt={activeCompany?.companyName || 'Company Logo'} 
+            className="w-full h-full object-contain rounded-lg" 
+          />
         </div>
 
         {/* Company Dropdown / Selection */}
@@ -118,8 +113,12 @@ const Header = ({ onToggleMobileMenu }) => {
                 </option>
               ))}
             </select>
+          ) : loading ? (
+            <div className="flex items-center gap-1.5 animate-pulse">
+              <div className="h-4 w-24 bg-slate-200 rounded"></div>
+            </div>
           ) : (
-            <span className="text-[10px] sm:text-xs font-semibold text-slate-450">No Companies</span>
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400">No Companies</span>
           )}
         </div>
       </div>

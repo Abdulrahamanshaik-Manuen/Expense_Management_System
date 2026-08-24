@@ -13,6 +13,8 @@ import productRoutes from './routes/productRoutes.js';
 import invoiceRoutes from './routes/invoiceRoutes.js';
 import settingRoutes from './routes/settingRoutes.js';
 import accountingRoutes from './routes/accountingRoutes.js';
+import aiRoutes from './routes/aiRoutes.js';
+import quotationRoutes from './routes/quotationRoutes.js';
 
 
 // Load environment variables
@@ -39,6 +41,8 @@ app.use('/api/products', productRoutes);
 app.use('/api/invoices', invoiceRoutes);
 app.use('/api/settings', settingRoutes);
 app.use('/api/accounting', accountingRoutes);
+app.use('/api/ai', aiRoutes);
+app.use('/api/quotations', quotationRoutes);
 
 
 app.get('/', (req, res) => {
