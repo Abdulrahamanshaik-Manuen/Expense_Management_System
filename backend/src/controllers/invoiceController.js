@@ -2,29 +2,8 @@ import Invoice from '../models/Invoice.js';
 import SaleInvoice from '../models/SaleInvoice.js';
 import CompanySetting from '../models/CompanySetting.js';
 import { generateInvoiceBuffer } from '../utils/generateInvoice.js';
+import { computeSaleInvoiceTotals, enrichSaleInvoice } from '../utils/calculations.js';
 import asyncHandler from 'express-async-handler';
-
-// Helper to generate initials/acronym from company name
-const getCompanyPrefix = (name) => {
-  if (!name) return 'MIT';
-  const upperName = name.toUpperCase().trim();
-  if (upperName.includes('MANUEN INFOTECH')) {
-    return 'MIT';
-  }
-  const words = upperName.split(/\s+/).filter(Boolean);
-  if (words.length >= 3) {
-    return words.slice(0, 3).map(w => w[0]).join('');
-  } else if (words.length === 2) {
-    const w1 = words[0];
-    const w2 = words[1];
-    if (w2.startsWith('INFO') && w2.length > 4) {
-      return w1[0] + 'IT';
-    }
-    return w1[0] + w2[0];
-  } else {
-    return upperName.slice(0, 3);
-  }
-};
 
 // =============================================
 // SALE INVOICE endpoints (used by Sales page)
@@ -57,44 +36,15 @@ export const createInvoice = asyncHandler(async (req, res) => {
     throw new Error('Invoice must contain at least one item');
   }
 
-  let calculatedDiscount = Number(discountAmount || 0);
-  let calculatedTax = 0;
-  let netTotal = 0;
-
-  items.forEach((item) => {
-    const itemSubtotal = item.quantity * item.price;
-    const itemDiscount = item.discount || 0;
-    const itemNet = itemSubtotal - itemDiscount;
-    const itemTax = itemNet * ((item.taxRate || 18) / 100);
-    netTotal += itemNet;
-    calculatedTax += itemTax;
+  const computed = computeSaleInvoiceTotals({
+    items,
+    discountAmount,
+    amountPaid,
   });
 
-  const totalAmount = netTotal + calculatedTax;
-  const paidAmount = Number(amountPaid || 0);
-  const amountDue = totalAmount - paidAmount;
-
-  let paymentStatus = 'Pending';
-  if (paidAmount >= totalAmount) {
-    paymentStatus = 'Paid';
-  } else if (paidAmount > 0) {
-    paymentStatus = 'Partial';
-  }
-
-  // Generate invoice number dynamically
+  // Generate invoice number dynamically from stored company prefix
   const currentYear = new Date().getFullYear();
-  let companyPrefix = 'MIT';
-  if (companyId) {
-    const company = await CompanySetting.findById(companyId);
-    if (company && company.companyName) {
-      companyPrefix = getCompanyPrefix(company.companyName);
-    }
-  } else {
-    const defaultCompany = await CompanySetting.findOne();
-    if (defaultCompany && defaultCompany.companyName) {
-      companyPrefix = getCompanyPrefix(defaultCompany.companyName);
-    }
-  }
+  const companyPrefix = await CompanySetting.getRequiredPrefix(companyId);
 
   const prefix = `${companyPrefix}${currentYear}`;
   const count = await SaleInvoice.countDocuments({
@@ -130,20 +80,20 @@ export const createInvoice = asyncHandler(async (req, res) => {
     customerAddress,
     customerGst,
     items,
-    taxAmount: calculatedTax,
-    discountAmount: calculatedDiscount,
-    totalAmount,
-    paymentStatus,
-    amountPaid: paidAmount,
-    amountDue,
+    taxAmount: computed.taxAmount,
+    discountAmount: computed.discountAmount,
+    totalAmount: computed.totalAmount,
+    paymentStatus: computed.paymentStatus,
+    amountPaid: computed.amountPaid,
+    amountDue: computed.amountDue,
     dueDate,
     createdBy: req.user._id,
-    companyId: companyId || '6a0d837fd7ace7063e6a8379',
+    ...(companyId ? { companyId } : {}),
   });
 
   const createdInvoice = await invoice.save();
 
-  res.status(201).json(createdInvoice);
+  res.status(201).json(enrichSaleInvoice(createdInvoice));
 });
 
 // @desc    Get all Sales Invoices
@@ -152,7 +102,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
 export const getInvoices = asyncHandler(async (req, res) => {
   const invoices = await SaleInvoice.find({}).sort({ invoiceDate: -1, createdAt: -1 }).populate('createdBy', 'name email').populate('companyId');
   
-  res.json(invoices);
+  res.json(invoices.map(enrichSaleInvoice));
 });
 
 // @desc    Get Invoice by ID
@@ -164,7 +114,7 @@ export const getInvoiceById = asyncHandler(async (req, res) => {
     res.status(404);
     throw new Error('Invoice not found');
   }
-  res.json(invoice);
+  res.json(enrichSaleInvoice(invoice));
 });
 
 // @desc    Log payment against an invoice
@@ -256,44 +206,24 @@ export const updateInvoice = asyncHandler(async (req, res) => {
     invoice.items = parsedItems;
   }
 
-  // Recalculate totals
-  let calculatedDiscount = Number(discountAmount !== undefined ? discountAmount : invoice.discountAmount || 0);
-  let calculatedTax = 0;
-  let netTotal = 0;
-
-  invoice.items.forEach((item) => {
-    const itemSubtotal = item.quantity * item.price;
-    const itemDiscount = item.discount || 0;
-    const itemNet = itemSubtotal - itemDiscount;
-    const itemTax = itemNet * ((item.taxRate || 18) / 100);
-    netTotal += itemNet;
-    calculatedTax += itemTax;
+  // Recalculate totals on backend
+  const computed = computeSaleInvoiceTotals({
+    items: invoice.items,
+    discountAmount: discountAmount !== undefined ? discountAmount : invoice.discountAmount || 0,
+    amountPaid: amountPaid !== undefined ? amountPaid : invoice.amountPaid,
+    paymentStatus,
   });
 
-  invoice.taxAmount = calculatedTax;
-  invoice.discountAmount = calculatedDiscount;
-  invoice.totalAmount = netTotal + calculatedTax;
-
-  if (amountPaid !== undefined) {
-    invoice.amountPaid = Number(amountPaid);
-  }
-  invoice.amountDue = invoice.totalAmount - invoice.amountPaid;
-
-  if (paymentStatus !== undefined) {
-    invoice.paymentStatus = paymentStatus;
-  } else {
-    if (invoice.amountPaid >= invoice.totalAmount) {
-      invoice.paymentStatus = 'Paid';
-    } else if (invoice.amountPaid > 0) {
-      invoice.paymentStatus = 'Partial';
-    } else {
-      invoice.paymentStatus = 'Pending';
-    }
-  }
+  invoice.taxAmount = computed.taxAmount;
+  invoice.discountAmount = computed.discountAmount;
+  invoice.totalAmount = computed.totalAmount;
+  invoice.amountPaid = computed.amountPaid;
+  invoice.amountDue = computed.amountDue;
+  invoice.paymentStatus = computed.paymentStatus;
 
   const updatedInvoice = await invoice.save();
 
-  res.json(updatedInvoice);
+  res.json(enrichSaleInvoice(updatedInvoice));
 });
 
 

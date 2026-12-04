@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import API from '../services/api';
+import API, { resolveAssetUrl } from '../services/api';
 import {
   Plus,
   Trash,
@@ -28,33 +28,11 @@ import {
   Download
 } from 'lucide-react';
 
-/** Indian/Western Currency Number-to-Words */
-function priceToWords(price, currency = 'INR') {
-  const unitName = 'Rupees';
-
-  const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ',
-    'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ',
-    'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
-  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-  let num = Math.floor(price);
-  if (num === 0) return `Zero ${unitName} only`;
-
-  if ((num = num.toString()).length > 9) return 'Overflow';
-  const n = ('000000000' + num).substr(-9).match(/^(\d{2})(\d{2})(\d{2})(\d{1})(\d{2})$/);
-  if (!n) return '';
-  let str = '';
-  str += (Number(n[1]) !== 0) ? (a[Number(n[1])] || b[n[1][0]] + ' ' + a[n[1][1]]) + 'Crore ' : '';
-  str += (Number(n[2]) !== 0) ? (a[Number(n[2])] || b[n[2][0]] + ' ' + a[n[2][1]]) + 'Lakh ' : '';
-  str += (Number(n[3]) !== 0) ? (a[Number(n[3])] || b[n[3][0]] + ' ' + a[n[3][1]]) + 'Thousand ' : '';
-  str += (Number(n[4]) !== 0) ? (a[Number(n[4])] || b[n[4][0]] + ' ' + a[n[4][1]]) + 'Hundred ' : '';
-  str += (Number(n[5]) !== 0) ? ((str !== '') ? 'and ' : '') + (a[Number(n[5])] || b[n[5][0]] + ' ' + a[n[5][1]]) + unitName + ' ' : unitName + ' ';
-  return str.trim() + ' only';
-}
-
 const Purchases = () => {
   const invoiceFileInput = useRef(null);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('entries');
+  const [totalDues, setTotalDues] = useState(0);
 
   // Database states
   const [orders, setOrders] = useState([]);
@@ -452,92 +430,80 @@ const Purchases = () => {
     });
   };
 
-  // Automated Inline Calculations for Purchase Entry Form
-  const calculateTotals = (form) => {
-    let subTotal = 0;
-    let totalDiscount = 0;
+  // Server-side calculations for Purchase Entry Form
+  const entryCalcSignature = JSON.stringify({
+    items: entryForm.items.map((item) => ({
+      name: item.name,
+      quantity: item.quantity,
+      price: item.price,
+      discountType: item.discountType,
+      discountValue: item.discountValue,
+    })),
+    transportationCharges: entryForm.transportationCharges,
+    packingCharges: entryForm.packingCharges,
+    loadingUnloadingCharges: entryForm.loadingUnloadingCharges,
+    otherCharges: entryForm.otherCharges,
+    amountPaid: entryForm.amountPaid,
+  });
 
-    const updatedItems = form.items.map(item => {
-      const qty = Number(item.quantity || 0);
-      const price = Number(item.price || 0);
-      const discountVal = Number(item.discountValue || 0);
-
-      const itemSubtotal = qty * price;
-      let discAmt = 0;
-      if (item.discountType === 'percentage') {
-        discAmt = itemSubtotal * (discountVal / 100);
-      } else {
-        discAmt = discountVal;
+  useEffect(() => {
+    if (!showAddEntry) return undefined;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await API.post('/purchase-entries/calculate', {
+          items: entryForm.items,
+          transportationCharges: entryForm.transportationCharges,
+          packingCharges: entryForm.packingCharges,
+          loadingUnloadingCharges: entryForm.loadingUnloadingCharges,
+          otherCharges: entryForm.otherCharges,
+          amountPaid: entryForm.amountPaid,
+          paymentStatus: entryForm.paymentStatus,
+        });
+        if (!cancelled && res.data) {
+          setEntryForm((prev) => ({
+            ...prev,
+            items: prev.items.map((item, idx) => ({
+              ...item,
+              discountAmount: res.data.items?.[idx]?.discountAmount ?? 0,
+              totalItemAmount: res.data.items?.[idx]?.totalItemAmount ?? 0,
+            })),
+            subTotal: res.data.subTotal ?? 0,
+            totalDiscount: res.data.totalDiscount ?? 0,
+            additionalChargesTotal: res.data.additionalChargesTotal ?? 0,
+            grandTotal: res.data.grandTotal ?? 0,
+            amountDue: res.data.amountDue ?? 0,
+            paymentStatus: res.data.paymentStatus ?? prev.paymentStatus,
+          }));
+        }
+      } catch (err) {
+        console.error('Purchase calculation failed:', err);
       }
+    }, 120);
 
-      const totalItemAmount = itemSubtotal - discAmt;
-
-      subTotal += itemSubtotal;
-      totalDiscount += discAmt;
-
-      return {
-        ...item,
-        discountAmount: discAmt,
-        totalItemAmount: totalItemAmount >= 0 ? totalItemAmount : 0
-      };
-    });
-
-    const transportation = Number(form.transportationCharges || 0);
-    const packing = Number(form.packingCharges || 0);
-    const loading = Number(form.loadingUnloadingCharges || 0);
-    const other = Number(form.otherCharges || 0);
-
-    const additionalChargesTotal = transportation + packing + loading + other;
-    const grandTotal = subTotal - totalDiscount + additionalChargesTotal;
-
-    // amountPaid is always user-controlled. Auto-derive paymentStatus from amount.
-    const paidNum = Math.max(0, Math.min(Number(form.amountPaid || 0), grandTotal));
-    const amountDue = grandTotal - paidNum;
-
-    let paymentStatus;
-    if (grandTotal <= 0) {
-      paymentStatus = form.paymentStatus || 'Unpaid';
-    } else if (paidNum <= 0) {
-      paymentStatus = 'Unpaid';
-    } else if (paidNum >= grandTotal) {
-      paymentStatus = 'Paid';
-    } else {
-      paymentStatus = 'Partial';
-    }
-
-    return {
-      ...form,
-      items: updatedItems,
-      subTotal,
-      totalDiscount,
-      additionalChargesTotal,
-      grandTotal,
-      amountPaid: form.amountPaid,
-      amountDue: amountDue >= 0 ? amountDue : 0,
-      paymentStatus,
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
     };
-  };
+  }, [showAddEntry, entryCalcSignature]);
 
   // Entry Items Helpers
   const addEntryItem = () => {
-    const updated = {
+    setEntryForm({
       ...entryForm,
       items: [...entryForm.items, { name: '', code: '', quantity: 1, unit: 'Pcs', price: '', discountType: 'percentage', discountValue: 0, discountAmount: 0, totalItemAmount: 0 }]
-    };
-    setEntryForm(calculateTotals(updated));
+    });
   };
 
   const updateEntryItem = (index, field, value) => {
     const newItems = [...entryForm.items];
-    newItems[index][field] = value;
-    const updated = { ...entryForm, items: newItems };
-    setEntryForm(calculateTotals(updated));
+    newItems[index] = { ...newItems[index], [field]: value };
+    setEntryForm({ ...entryForm, items: newItems });
   };
 
   const removeEntryItem = (index) => {
     const newItems = entryForm.items.filter((_, i) => i !== index);
-    const updated = { ...entryForm, items: newItems };
-    setEntryForm(calculateTotals(updated));
+    setEntryForm({ ...entryForm, items: newItems });
   };
 
   const handleEntryFieldChange = (field, value) => {
@@ -549,13 +515,12 @@ const Purchases = () => {
         extra.supplierGSTIN = selectedVen.gstNumber || '';
       }
     }
-    const updated = { ...entryForm, [field]: value, ...extra };
-    setEntryForm(calculateTotals(updated));
+    setEntryForm({ ...entryForm, [field]: value, ...extra });
   };
 
   const handlePoRefChange = (poId) => {
     if (!poId) {
-      const reset = {
+      setEntryForm({
         ...entryForm,
         poRef: '',
         vendor: entryForm.vendor,
@@ -565,8 +530,7 @@ const Purchases = () => {
         totalDiscount: 0,
         grandTotal: 0,
         items: [{ name: '', code: '', quantity: 1, unit: 'Pcs', price: '', discountType: 'percentage', discountValue: 0, discountAmount: 0, totalItemAmount: 0 }]
-      };
-      setEntryForm(calculateTotals(reset));
+      });
       return;
     }
 
@@ -574,7 +538,7 @@ const Purchases = () => {
     if (selectedPo) {
       const poVendorId = selectedPo.vendor?._id || selectedPo.vendor || '';
       const selectedVen = vendors.find(v => v._id === poVendorId);
-      const mapped = {
+      setEntryForm({
         ...entryForm,
         poRef: poId,
         vendor: poVendorId,
@@ -589,10 +553,9 @@ const Purchases = () => {
           discountType: 'percentage',
           discountValue: 0,
           discountAmount: 0,
-          totalItemAmount: item.quantity * item.price
+          totalItemAmount: 0
         }))
-      };
-      setEntryForm(calculateTotals(mapped));
+      });
     }
   };
 
@@ -766,9 +729,23 @@ const Purchases = () => {
     return matched.map(e => `#${e.invoiceNumber}`).join(', ');
   };
 
-  // Compute metrics dynamically
-  const totalDues = filteredEntries.reduce((sum, item) => sum + (item.amountDue || 0), 0);
-  const totalPOAmount = filteredOrders.reduce((sum, item) => sum + (item.totalAmount || 0), 0);
+  useEffect(() => {
+    const fetchPurchaseSummary = async () => {
+      try {
+        const res = await API.get('/accounting/purchases-summary', {
+          params: {
+            companyId: activeCompanyId || undefined,
+            month: filterMonth,
+            year: filterYear,
+          },
+        });
+        setTotalDues(res.data?.totalDues ?? 0);
+      } catch (err) {
+        console.error('Failed to fetch purchases summary:', err);
+      }
+    };
+    fetchPurchaseSummary();
+  }, [entries, activeCompanyId, filterMonth, filterYear]);
 
   return (
     <div className="flex-1 bg-slate-50 text-slate-800 w-full max-w-full">
@@ -1853,7 +1830,7 @@ const Purchases = () => {
           </div>
           <div className="flex items-center gap-3">
             <a
-              href={docUrl.startsWith('data:') || docUrl.startsWith('http') ? docUrl : `http://localhost:5000${docUrl}`}
+              href={resolveAssetUrl(docUrl)}
               target="_blank"
               rel="noopener noreferrer"
               download="invoice"
@@ -1873,13 +1850,13 @@ const Purchases = () => {
         <div className="flex-1 bg-slate-50 rounded-2xl overflow-hidden border border-slate-200 flex items-center justify-center relative">
           {docUrl.toLowerCase().startsWith('data:application/pdf') || docUrl.toLowerCase().endsWith('.pdf') ? (
             <iframe
-              src={docUrl.startsWith('data:') || docUrl.startsWith('http') ? docUrl : `http://localhost:5000${docUrl}`}
+              src={resolveAssetUrl(docUrl)}
               className="w-full h-full border-0"
               title="Document Preview"
             />
           ) : (
             <img
-              src={docUrl.startsWith('data:') || docUrl.startsWith('http') ? docUrl : `http://localhost:5000${docUrl}`}
+              src={resolveAssetUrl(docUrl)}
               alt="Document Preview"
               className="max-w-full max-h-full object-contain"
             />
@@ -1932,14 +1909,14 @@ const Purchases = () => {
             {activeCompany.logoSquareUrl ? (
               <div className="flex items-center gap-3">
                 <img
-                  src={activeCompany.logoSquareUrl.startsWith('data:') || activeCompany.logoSquareUrl.startsWith('http') ? activeCompany.logoSquareUrl : `http://localhost:5000${activeCompany.logoSquareUrl}`}
+                  src={resolveAssetUrl(activeCompany.logoSquareUrl)}
                   alt="Company Logo"
                   className="w-20 h-20 object-contain"
                   onError={(e) => { e.target.style.display = 'none'; }}
                 />
                 {activeCompany.logoUrl ? (
                   <img
-                    src={activeCompany.logoUrl.startsWith('data:') || activeCompany.logoUrl.startsWith('http') ? activeCompany.logoUrl : `http://localhost:5000${activeCompany.logoUrl}`}
+                    src={resolveAssetUrl(activeCompany.logoUrl)}
                     alt="Brand Logo"
                     className="h-20 object-contain"
                     onError={(e) => { e.target.style.display = 'none'; }}
@@ -1957,7 +1934,7 @@ const Purchases = () => {
               </div>
             ) : activeCompany.logoUrl ? (
               <img
-                src={activeCompany.logoUrl.startsWith('data:') || activeCompany.logoUrl.startsWith('http') ? activeCompany.logoUrl : `http://localhost:5000${activeCompany.logoUrl}`}
+                src={resolveAssetUrl(activeCompany.logoUrl)}
                 alt="Brand Logo"
                 className="h-20 object-contain"
                 onError={(e) => { e.target.style.display = 'none'; }}
@@ -1965,7 +1942,7 @@ const Purchases = () => {
             ) : (
               <div className="flex items-center gap-3">
                 <div className="relative w-8 h-8 bg-[#002e6e] flex items-center justify-center font-black text-white text-xs select-none">
-                  {(activeCompany.companyName || 'M')[0]}
+                  {(activeCompany.companyName || 'C')[0]}
                 </div>
                 <div>
                   <h2 className="text-sm font-black text-[#002e6e] uppercase tracking-tight">
@@ -2104,7 +2081,7 @@ const Purchases = () => {
           <div className="md:col-span-7 space-y-2">
             <div>
               <p className="text-slate-500 font-semibold uppercase select-none">Amount in Words ({activeCurrency} Speller):</p>
-              <p className="font-extrabold text-black pr-2">{priceToWords(selectedPo.totalAmount, activeCurrency)}</p>
+              <p className="font-extrabold text-black pr-2">{selectedPo.amountInWords || ''}</p>
             </div>
             {activeCompany.bankName && (
               <div className="pt-2 border-t border-slate-200/60 mt-2 space-y-0.5">
@@ -2118,7 +2095,7 @@ const Purchases = () => {
 
           <div className="md:col-span-5 flex flex-col justify-end space-y-1 pl-4 border-l border-slate-200">
             <p className="text-slate-500 font-bold uppercase select-none mb-1">Corporate Authorizations</p>
-            <p className="text-[#333333]"><span className="text-slate-400 select-none">Authorized Signatory:</span> Chief Procurement Officer</p>
+            <p className="text-[#333333]"><span className="text-slate-400 select-none">Authorized Signatory</span></p>
             <div className="border-t border-dashed border-slate-400 mt-4 pt-1 w-32 text-center text-slate-500 italic select-none">
               {activeCompany.companyName || 'Procurement Seal'}
             </div>
@@ -2344,7 +2321,7 @@ const Purchases = () => {
                 </h4>
                 {selectedEntry.invoiceUrl && (
                   <a
-                    href={selectedEntry.invoiceUrl.startsWith('data:') || selectedEntry.invoiceUrl.startsWith('http') ? selectedEntry.invoiceUrl : `http://localhost:5000${selectedEntry.invoiceUrl}`}
+                    href={resolveAssetUrl(selectedEntry.invoiceUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-[10px] font-extrabold text-blue-600 hover:text-blue-500 hover:underline cursor-pointer"
@@ -2358,13 +2335,13 @@ const Purchases = () => {
                 {selectedEntry.invoiceUrl ? (
                   selectedEntry.invoiceUrl.toLowerCase().startsWith('data:application/pdf') || selectedEntry.invoiceUrl.toLowerCase().endsWith('.pdf') ? (
                     <iframe
-                      src={selectedEntry.invoiceUrl.startsWith('data:') || selectedEntry.invoiceUrl.startsWith('http') ? selectedEntry.invoiceUrl : `http://localhost:5000${selectedEntry.invoiceUrl}`}
+                      src={resolveAssetUrl(selectedEntry.invoiceUrl)}
                       className="w-full h-full border-0"
                       title="Supplier Invoice Preview"
                     />
                   ) : (
                     <img
-                      src={selectedEntry.invoiceUrl.startsWith('data:') || selectedEntry.invoiceUrl.startsWith('http') ? selectedEntry.invoiceUrl : `http://localhost:5000${selectedEntry.invoiceUrl}`}
+                      src={resolveAssetUrl(selectedEntry.invoiceUrl)}
                       alt="Supplier Invoice Preview"
                       className="max-w-full max-h-full object-contain p-2"
                     />

@@ -13,12 +13,7 @@ router.get(
   '/',
   protect,
   asyncHandler(async (req, res) => {
-    let settingsList = await CompanySetting.find().sort({ createdAt: -1 });
-    if (settingsList.length === 0) {
-      // Create a default company profile if none exist
-      const defaultSettings = await CompanySetting.create({});
-      settingsList = [defaultSettings];
-    }
+    const settingsList = await CompanySetting.find().sort({ createdAt: -1 });
     res.json(settingsList);
   })
 );
@@ -36,6 +31,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const {
       companyName,
+      prefix,
       address,
       mobile,
       phone,
@@ -49,19 +45,26 @@ router.post(
       currency,
     } = req.body;
 
+    const normalizedPrefix = typeof prefix === 'string' ? prefix.trim().toUpperCase() : '';
+    if (!normalizedPrefix) {
+      res.status(400);
+      throw new Error('Company prefix is required.');
+    }
+
     const settings = new CompanySetting({
-      companyName: companyName || 'MANUEN INFOTECH',
-      address: address || 'Vaarahi Enclave, 6/13 Brodipet, Guntur-2',
-      mobile: mobile || '799-700-1144',
-      phone: phone || '0863-2223115, 2330548',
-      gstNumber: gstNumber || '37AAUCM1990N1ZH',
-      accountHolderName: accountHolderName || 'MANUEN INFOTECH (OPC)',
-      bankName: bankName || 'HDFC BANK',
-      accountNumber: accountNumber || '50200118677718',
-      ifscCode: ifscCode || 'Kothapet & HDFC0004266',
-      defaultHsnCode: defaultHsnCode || '998361',
-      noteText: noteText || 'Please send payment within 30 days of receiving this invoice.',
-      currency: currency || 'INR',
+      companyName,
+      prefix: normalizedPrefix,
+      address,
+      mobile,
+      phone,
+      gstNumber,
+      accountHolderName,
+      bankName,
+      accountNumber,
+      ifscCode,
+      ...(defaultHsnCode ? { defaultHsnCode } : {}),
+      ...(noteText ? { noteText } : {}),
+      ...(currency ? { currency } : {}),
     });
 
     if (req.files) {
@@ -99,6 +102,7 @@ router.put(
 
     const {
       companyName,
+      prefix,
       address,
       mobile,
       phone,
@@ -113,6 +117,18 @@ router.put(
     } = req.body;
 
     if (companyName !== undefined) settings.companyName = companyName;
+    if (prefix !== undefined) {
+      const normalizedPrefix = typeof prefix === 'string' ? prefix.trim().toUpperCase() : '';
+      if (!normalizedPrefix) {
+        res.status(400);
+        throw new Error('Company prefix is required.');
+      }
+      settings.prefix = normalizedPrefix;
+    }
+    if (!settings.prefix || !settings.prefix.trim()) {
+      res.status(400);
+      throw new Error('Company prefix is required.');
+    }
     if (address !== undefined) settings.address = address;
     if (mobile !== undefined) settings.mobile = mobile;
     if (phone !== undefined) settings.phone = phone;

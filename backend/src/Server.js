@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import mongoose from 'mongoose';
 import connectDB from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import expenseRoutes from './routes/expenseRoutes.js';
@@ -15,11 +16,8 @@ import settingRoutes from './routes/settingRoutes.js';
 import accountingRoutes from './routes/accountingRoutes.js';
 
 
-// Load environment variables
+// Load environment variables once before database initialization
 dotenv.config({ override: true });
-
-// Connect to Database
-connectDB();
 
 const app = express();
 
@@ -47,7 +45,7 @@ app.get('/', (req, res) => {
 
 // Error handling middleware (basic)
 app.use((err, req, res, next) => {
-  const statusCode = res.statusCode === 200 ? 500 : res.statusCode;
+  const statusCode = err.statusCode || (res.statusCode === 200 ? 500 : res.statusCode);
   res.status(statusCode);
   res.json({
     message: err.message,
@@ -57,6 +55,32 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+const startServer = async () => {
+  try {
+    await connectDB();
+
+    if (mongoose.connection.readyState !== 1) {
+      throw new Error('Refusing to start HTTP server while MongoDB is disconnected.');
+    }
+
+    const server = app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+
+    const shutdown = async (signal) => {
+      console.log(`${signal} received. Shutting down gracefully...`);
+      server.close(async () => {
+        await mongoose.connection.close();
+        process.exit(0);
+      });
+    };
+
+    process.on('SIGINT', () => shutdown('SIGINT'));
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
+  } catch (error) {
+    console.error(`Server startup aborted: ${error.message}`);
+    process.exit(1);
+  }
+};
+
+startServer();

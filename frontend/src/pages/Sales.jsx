@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { capturePreviewAsPDF } from '../utils/capturePreviewAsPDF';
-import API from '../services/api';
+import API, { resolveAssetUrl } from '../services/api';
 import {
   Plus,
   Trash,
@@ -18,29 +18,6 @@ import {
   FileSpreadsheet,
   Edit
 } from 'lucide-react';
-
-/** Indian/Western Currency Number-to-Words */
-function priceToWords(price, currency = 'INR') {
-  const unitName = 'Rupees';
-
-  const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ',
-    'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ',
-    'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
-  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-  let num = Math.floor(price);
-  if (num === 0) return `Zero ${unitName} only`;
-
-  if ((num = num.toString()).length > 9) return 'Overflow';
-  const n = ('000000000' + num).substr(-9).match(/^(\d{2})(\d{2})(\d{2})(\d{1})(\d{2})$/);
-  if (!n) return '';
-  let str = '';
-  str += (Number(n[1]) !== 0) ? (a[Number(n[1])] || b[n[1][0]] + ' ' + a[n[1][1]]) + 'Crore ' : '';
-  str += (Number(n[2]) !== 0) ? (a[Number(n[2])] || b[n[2][0]] + ' ' + a[n[2][1]]) + 'Lakh ' : '';
-  str += (Number(n[3]) !== 0) ? (a[Number(n[3])] || b[n[3][0]] + ' ' + a[n[3][1]]) + 'Thousand ' : '';
-  str += (Number(n[4]) !== 0) ? (a[Number(n[4])] || b[n[4][0]] + ' ' + a[n[4][1]]) + 'Hundred ' : '';
-  str += (Number(n[5]) !== 0) ? ((str !== '') ? 'and ' : '') + (a[Number(n[5])] || b[n[5][0]] + ' ' + a[n[5][1]]) + unitName + ' ' : unitName + ' ';
-  return str.trim() + ' only';
-}
 
 const Sales = () => {
 
@@ -80,9 +57,9 @@ const Sales = () => {
       inv.customerName,
       inv.customerEmail,
       inv.customerCompany || '',
-      (inv.totalAmount - inv.taxAmount).toFixed(2),
-      inv.taxAmount.toFixed(2),
-      inv.totalAmount.toFixed(2),
+      (inv.baseAmount ?? 0).toFixed(2),
+      (inv.taxAmount ?? 0).toFixed(2),
+      (inv.totalAmount ?? 0).toFixed(2),
       activeCurrency,
       inv.amountPaid.toFixed(2),
       inv.amountDue.toFixed(2),
@@ -1083,40 +1060,18 @@ const Sales = () => {
         // Resolve active company biller profile from the invoice's saved company details
         const activeBiller = (selectedInvoice.companyId && typeof selectedInvoice.companyId === 'object' && selectedInvoice.companyId.companyName)
           ? selectedInvoice.companyId
-          : companyProfiles.find(c => c._id === selectedCompanyId) || companyProfiles[0] || {
-            companyName: 'SYSTEM DEFAULT BILLER',
-            gstNumber: 'N/A',
-            companyEmail: 'billing@biller.com',
-            companyPhone: 'N/A',
-            companyAddress: 'Registered Business Address',
-            bankName: 'N/A',
-            bankAccountNumber: 'N/A',
-            ifscCode: 'N/A'
-          };
+          : companyProfiles.find(c => c._id === selectedCompanyId) || companyProfiles[0] || {};
 
-        // Self-heal and normalize line items: support both SaleInvoice and standard Invoice
-        const itemsList = (selectedInvoice.items || []).map((item) => {
-          const name = item.name || item.description || 'Line Item';
-          const qty = item.quantity || 1;
-          const price = item.price || item.unitPrice || 0;
-          const discount = item.discount || 0;
-          const taxRate = item.taxRate !== undefined ? item.taxRate : 18;
-          
-          const subtotal = (qty * price) - discount;
-          const taxAmount = subtotal * (taxRate / 100);
-          const total = subtotal + taxAmount;
-
-          return { name, qty, price, discount, taxRate, subtotal, taxAmount, total };
-        });
-
-        const totalAmountVal  = Number(selectedInvoice.totalAmount || selectedInvoice.total || itemsList.reduce((acc, item) => acc + item.total, 0)) || 0;
-        const taxAmountVal    = Number(selectedInvoice.taxAmount)   || (totalAmountVal * 18 / 118);
-        const cgstVal         = taxAmountVal / 2;
-        const sgstVal         = taxAmountVal / 2;
-        const baseAmountVal   = totalAmountVal - taxAmountVal;
-        const totalQuantity   = (selectedInvoice.items || []).reduce((s, i) => s + (i.quantity || 1), 0);
-        const amountPaidVal   = Number(selectedInvoice.amountPaid || 0);
-        const amountDueVal    = Number(selectedInvoice.amountDue !== undefined ? selectedInvoice.amountDue : (totalAmountVal - amountPaidVal));
+        const summary = selectedInvoice.summary || {};
+        const itemsList       = summary.items || [];
+        const totalAmountVal  = Number(summary.totalAmount || 0);
+        const taxAmountVal    = Number(summary.taxAmount || 0);
+        const cgstVal         = Number(summary.cgstAmount || 0);
+        const sgstVal         = Number(summary.sgstAmount || 0);
+        const baseAmountVal   = Number(summary.baseAmount || 0);
+        const totalQuantity   = Number(summary.totalQuantity || 0);
+        const amountPaidVal   = Number(summary.amountPaid || 0);
+        const amountDueVal    = Number(summary.amountDue || 0);
 
         return (
           <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm z-50 flex items-start justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in text-slate-800">
@@ -1157,14 +1112,14 @@ const Sales = () => {
                     {activeBiller.logoSquareUrl ? (
                       <div className="flex items-center gap-3">
                         <img 
-                          src={activeBiller.logoSquareUrl.startsWith('http') || activeBiller.logoSquareUrl.startsWith('data:') ? activeBiller.logoSquareUrl : `http://localhost:5000${activeBiller.logoSquareUrl}`} 
+                          src={resolveAssetUrl(activeBiller.logoSquareUrl)} 
                           alt="Company Logo" 
                           className="w-20 h-20 object-contain"
                           onError={(e) => { e.target.style.display = 'none'; }}
                         />
                         {activeBiller.logoUrl ? (
                           <img 
-                            src={activeBiller.logoUrl.startsWith('http') || activeBiller.logoUrl.startsWith('data:') ? activeBiller.logoUrl : `http://localhost:5000${activeBiller.logoUrl}`} 
+                            src={resolveAssetUrl(activeBiller.logoUrl)} 
                             alt="Brand Logo" 
                             className="h-20 object-contain"
                             onError={(e) => { e.target.style.display = 'none'; }}
@@ -1175,7 +1130,7 @@ const Sales = () => {
                       </div>
                     ) : activeBiller.logoUrl ? (
                       <img 
-                        src={activeBiller.logoUrl.startsWith('http') || activeBiller.logoUrl.startsWith('data:') ? activeBiller.logoUrl : `http://localhost:5000${activeBiller.logoUrl}`} 
+                        src={resolveAssetUrl(activeBiller.logoUrl)} 
                         alt="Brand Logo" 
                         className="h-20 object-contain"
                         onError={(e) => { e.target.style.display = 'none'; }}
@@ -1189,10 +1144,9 @@ const Sales = () => {
                           <div className="absolute bottom-1 w-1.5 h-2.5 bg-[#2fa64f]"></div>
                         </div>
                         <div>
-                          <h2 className="text-[17px] font-black text-[#002e6e] leading-none select-none tracking-tight">{activeBiller.companyName.toUpperCase()}</h2>
+                          <h2 className="text-[17px] font-black text-[#002e6e] leading-none select-none tracking-tight">{activeBiller.companyName?.toUpperCase() || '—'}</h2>
                           <div className="h-[1.5px] bg-[#002e6e] mt-1.5 w-32"></div>
                           <div className="h-[1.5px] bg-[#2fa64f] mt-[1px] w-32"></div>
-                          <p className="text-[8px] font-black text-[#2fa64f] tracking-[0.25em] mt-1 text-center w-32 uppercase leading-none">i n f o t e c h</p>
                         </div>
                       </div>
                     )}
@@ -1254,7 +1208,7 @@ const Sales = () => {
                     </thead>
                     <tbody className="divide-y divide-black">
                       {itemsList.map((item, idx) => {
-                        const itemBaseAmount = item.qty * item.price;
+                        const itemBaseAmount = item.subtotal ?? 0;
                         return (
                           <tr key={idx} className="h-7">
                             <td className="border-r border-black p-2 text-center">{idx + 1}</td>
@@ -1359,7 +1313,7 @@ const Sales = () => {
                   {/* Amount in words (Right - 6 cols) */}
                   <div className="md:col-span-6 space-y-1 md:pl-6 md:border-l md:border-slate-200">
                     <p className="text-slate-500 font-medium select-none">Total Amount (in words):</p>
-                    <p className="font-bold text-black pr-4">{priceToWords(totalAmountVal, activeBiller.currency)}</p>
+                    <p className="font-bold text-black pr-4">{summary.amountInWords || ''}</p>
                   </div>
                 </div>
 

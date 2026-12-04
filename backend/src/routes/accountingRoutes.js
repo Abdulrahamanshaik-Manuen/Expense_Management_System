@@ -1,5 +1,13 @@
 import express from 'express';
-import { getSupplierLedger, getFinancialsReport } from '../controllers/accountingController.js';
+import {
+  getSupplierLedger,
+  getFinancialsReport,
+  getDashboardSummary,
+  getAnalyticsSummary,
+  getReportsSummary,
+  calculateQuotation,
+  getPurchasesSummary,
+} from '../controllers/accountingController.js';
 import { protect } from '../middlewares/authMiddleware.js';
 
 const router = express.Router();
@@ -11,5 +19,11 @@ router.route('/vendors/:id/ledger')
 // Dynamic P&L Financial Report route (Protected)
 router.route('/reports/financials')
   .get(protect, getFinancialsReport);
+
+router.get('/dashboard', protect, getDashboardSummary);
+router.get('/analytics', protect, getAnalyticsSummary);
+router.get('/reports', protect, getReportsSummary);
+router.get('/purchases-summary', protect, getPurchasesSummary);
+router.post('/quotations/calculate', protect, calculateQuotation);
 
 export default router;

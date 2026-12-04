@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, Menu } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import API from '../services/api';
 
 const Header = ({ onToggleMobileMenu }) => {
@@ -67,7 +67,6 @@ const Header = ({ onToggleMobileMenu }) => {
         </button>
         <div className="min-w-0">
           <h2 className="text-xs sm:text-xl font-extrabold text-slate-900 flex items-center gap-1 sm:gap-2 tracking-tight">
-            <Sparkles className="text-blue-600 shrink-0" size={16} />
             <span className="truncate">Expense Management</span>
           </h2>
           <p className="text-[10px] sm:text-xs text-slate-500 hidden sm:block">Real-time data pipeline</p>

@@ -2,45 +2,13 @@ import PurchaseOrder from '../models/PurchaseOrder.js';
 import Vendor from '../models/Vendor.js';
 import CompanySetting from '../models/CompanySetting.js';
 import { generateInvoiceBuffer } from '../utils/generateInvoice.js';
+import { computePurchaseOrderTotals, priceToWords } from '../utils/calculations.js';
 import asyncHandler from 'express-async-handler';
-
-const getCompanyPrefix = (name) => {
-  if (!name) return 'MIT';
-  const upperName = name.toUpperCase().trim();
-  if (upperName.includes('MANUEN INFOTECH')) {
-    return 'MIT';
-  }
-  const words = upperName.split(/\s+/).filter(Boolean);
-  if (words.length >= 3) {
-    return words.slice(0, 3).map(w => w[0]).join('');
-  } else if (words.length === 2) {
-    const w1 = words[0];
-    const w2 = words[1];
-    if (w2.startsWith('INFO') && w2.length > 4) {
-      return w1[0] + 'IT';
-    }
-    return w1[0] + w2[0];
-  } else {
-    return upperName.slice(0, 3);
-  }
-};
 
 // Helper to generate a unique PO number
 const generatePONumber = async (companyId) => {
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, ''); // YYYYMMDD
-  
-  let companyPrefix = 'MIT';
-  if (companyId) {
-    const company = await CompanySetting.findById(companyId);
-    if (company && company.companyName) {
-      companyPrefix = getCompanyPrefix(company.companyName);
-    }
-  } else {
-    const defaultCompany = await CompanySetting.findOne();
-    if (defaultCompany && defaultCompany.companyName) {
-      companyPrefix = getCompanyPrefix(defaultCompany.companyName);
-    }
-  }
+  const companyPrefix = await CompanySetting.getRequiredPrefix(companyId);
 
   const prefix = `${companyPrefix}-PO${dateStr}`;
   const count = await PurchaseOrder.countDocuments({
@@ -83,18 +51,8 @@ export const createPurchaseOrder = async (req, res) => {
       return res.status(400).json({ message: 'No items provided for Purchase Order' });
     }
 
-    // Calculate subtotal, tax amount, and total amount
-    let subtotal = 0;
-    let taxAmount = 0;
-
-    items.forEach((item) => {
-      const itemSubtotal = item.quantity * item.price;
-      const itemTax = itemSubtotal * ((item.taxRate || 18) / 100);
-      subtotal += itemSubtotal;
-      taxAmount += itemTax;
-    });
-
-    const totalAmount = subtotal + taxAmount;
+    // Calculate subtotal, tax amount, and total amount server-side
+    const { taxAmount, totalAmount } = computePurchaseOrderTotals({ items });
     const poNumber = await generatePONumber(companyId);
 
     const po = new PurchaseOrder({
@@ -105,13 +63,13 @@ export const createPurchaseOrder = async (req, res) => {
       totalAmount,
       createdBy: req.user._id,
       status: req.body.status || 'Draft',
-      companyId: companyId || '6a0d837fd7ace7063e6a8379',
+      ...(companyId ? { companyId } : {}),
     });
 
     const createdPO = await po.save();
     res.status(201).json(createdPO);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(error.statusCode || 500).json({ message: error.message });
   }
 };
 
@@ -125,7 +83,13 @@ export const getPurchaseOrders = async (req, res) => {
       .populate('createdBy', 'name email')
       .populate('companyId')
       .sort({ createdAt: -1 });
-    res.json(pos);
+    res.json(
+      pos.map((po) => {
+        const plain = po.toObject();
+        plain.amountInWords = priceToWords(plain.totalAmount || 0);
+        return plain;
+      })
+    );
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -194,7 +158,7 @@ export const downloadPurchaseOrder = asyncHandler(async (req, res) => {
     customerGst:     po.vendor?.gstNumber || 'N/A',
     totalAmount:     po.totalAmount || 0,
     taxAmount:       po.taxAmount   || 0,
-    companyId:       po.companyId || '6a0d837fd7ace7063e6a8379',
+    companyId:       po.companyId,
     supplierBankName:          po.vendor?.bankName,
     supplierAccountHolderName: po.vendor?.accountHolderName || po.vendor?.name,
     supplierAccountNumber:     po.vendor?.accountNumber,
@@ -252,19 +216,11 @@ export const updatePurchaseOrder = asyncHandler(async (req, res) => {
     po.items = items;
   }
 
-  // Calculate subtotal, tax amount, and total amount
-  let subtotal = 0;
-  let taxAmount = 0;
-
-  po.items.forEach((item) => {
-    const itemSubtotal = item.quantity * item.price;
-    const itemTax = itemSubtotal * ((item.taxRate || 18) / 100);
-    subtotal += itemSubtotal;
-    taxAmount += itemTax;
-  });
+  // Calculate subtotal, tax amount, and total amount server-side
+  const { taxAmount, totalAmount } = computePurchaseOrderTotals({ items: po.items });
 
   po.taxAmount = taxAmount;
-  po.totalAmount = subtotal + taxAmount;
+  po.totalAmount = totalAmount;
 
   const updatedPO = await po.save();
   res.json(updatedPO);

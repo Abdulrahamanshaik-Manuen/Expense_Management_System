@@ -1,5 +1,6 @@
 import Expense from '../models/Expense.js';
 import { generateExpenseVoucherBuffer } from '../utils/generateInvoice.js';
+import { priceToWords } from '../utils/calculations.js';
 
 // @desc    Create a new expense
 // @route   POST /api/expenses
@@ -44,7 +45,7 @@ export const createExpense = async (req, res) => {
       receiptUrl,
       paymentStatus: paymentStatus || 'Pending',
       addedBy: req.user._id,
-      companyId: companyId || '6a0d837fd7ace7063e6a8379',
+      ...(companyId ? { companyId } : {}),
       voucherNo,
     });
 
@@ -106,7 +107,13 @@ export const getExpenses = async (req, res) => {
       .populate('addedBy', 'name email')
       .populate('category', 'name description')
       .populate('companyId');
-    res.json(expenses);
+    res.json(
+      expenses.map((exp) => {
+        const plain = exp.toObject();
+        plain.amountInWords = priceToWords(plain.amount || 0);
+        return plain;
+      })
+    );
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

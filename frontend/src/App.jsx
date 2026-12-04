@@ -12,7 +12,6 @@ import Purchases from './pages/Purchases';
 import Sales from './pages/Sales';
 import Quotation from './pages/Quotation';
 import Reports from './pages/Reports';
-import Settings from './pages/Settings';
 import Analytics from './pages/Analytics';
 import Company from './pages/Company';
 import { applyTheme } from './utils/theme.js';
@@ -69,7 +68,6 @@ function App() {
             <Route path="/quotations" element={<Quotation />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/analytics" element={<Analytics />} />
-            <Route path="/settings" element={<Settings />} />
             <Route path="/company" element={<Company />} />
           </Route>
         </Route>

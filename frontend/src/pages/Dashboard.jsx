@@ -7,11 +7,9 @@ import {
   TrendingDown,
   Activity,
   Layers,
-  ShieldCheck,
   FileText,
   ShoppingBag,
   FileSpreadsheet,
-  Sparkles,
   ArrowRight,
 } from 'lucide-react';
 import {
@@ -37,24 +35,42 @@ const Dashboard = () => {
   const isAdmin = true; // All users are admins in this unified setup
 
   const [timePeriod, setTimePeriod] = useState('All Time');
-  const [rawExpenses, setRawExpenses] = useState([]);
-  const [rawInvoices, setRawInvoices] = useState([]);
-  const [rawPurchases, setRawPurchases] = useState([]);
+  const [companyId, setCompanyId] = useState(() => localStorage.getItem('selectedCompanyId') || '');
+  const [stats, setStats] = useState({
+    totalSales: 0,
+    salesPaid: 0,
+    salesDue: 0,
+    expensesPaid: 0,
+    expensesPending: 0,
+    purchasePending: 0,
+    totalInvoices: 0,
+    totalExpenses: 0,
+    netProfit: 0,
+  });
+  const [expenseData, setExpenseData] = useState([]);
+  const [cashFlowData, setCashFlowData] = useState([]);
+  const [recentActivity, setRecentActivity] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const handleCompanyChange = () => {
+      setCompanyId(localStorage.getItem('selectedCompanyId') || '');
+    };
+    window.addEventListener('company-changed', handleCompanyChange);
+    return () => window.removeEventListener('company-changed', handleCompanyChange);
+  }, []);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
-        const [expensesRes, invoicesRes, purchasesRes] = await Promise.all([
-          API.get('/expenses'),
-          API.get('/invoices'),
-          API.get('/purchase-entries'),
-        ]);
-
-        setRawExpenses(expensesRes.data || []);
-        setRawInvoices(invoicesRes.data || []);
-        setRawPurchases(purchasesRes.data || []);
+        const res = await API.get('/accounting/dashboard', {
+          params: { companyId, timePeriod },
+        });
+        setStats(res.data.stats || {});
+        setExpenseData(res.data.expenseData || []);
+        setCashFlowData(res.data.cashFlowData || []);
+        setRecentActivity(res.data.recentActivity || []);
       } catch (error) {
         console.error('Error fetching dashboard statistics:', error);
       } finally {
@@ -62,190 +78,7 @@ const Dashboard = () => {
       }
     };
     fetchDashboardData();
-  }, []);
-
-  const checkDateInPeriod = (dateValue, period) => {
-    if (!dateValue) return false;
-    const dateObj = new Date(dateValue);
-    const now = new Date();
-    
-    if (period === 'This Month') {
-      return dateObj.getMonth() === now.getMonth() && dateObj.getFullYear() === now.getFullYear();
-    }
-    if (period === 'Last 30 Days') {
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(now.getDate() - 30);
-      return dateObj >= thirtyDaysAgo && dateObj <= now;
-    }
-    if (period === 'This Quarter') {
-      const quarterStartMonth = Math.floor(now.getMonth() / 3) * 3;
-      const quarterStart = new Date(now.getFullYear(), quarterStartMonth, 1);
-      return dateObj >= quarterStart && dateObj <= now;
-    }
-    if (period === 'This Year') {
-      return dateObj.getFullYear() === now.getFullYear();
-    }
-    return true; // 'All Time'
-  };
-
-  const activeCompanyId = localStorage.getItem('selectedCompanyId');
-
-  const filteredRawInvoices = React.useMemo(() => {
-    return rawInvoices.filter(inv => !activeCompanyId || (inv.companyId?._id || inv.companyId) === activeCompanyId);
-  }, [rawInvoices, activeCompanyId]);
-
-  const filteredRawExpenses = React.useMemo(() => {
-    return rawExpenses.filter(exp => !activeCompanyId || (exp.companyId?._id || exp.companyId) === activeCompanyId);
-  }, [rawExpenses, activeCompanyId]);
-
-  const filteredRawPurchases = React.useMemo(() => {
-    return rawPurchases.filter(pr => !activeCompanyId || (pr.companyId?._id || pr.companyId) === activeCompanyId);
-  }, [rawPurchases, activeCompanyId]);
-
-  const filteredInvoices = React.useMemo(() => {
-    return filteredRawInvoices.filter(inv => checkDateInPeriod(inv.invoiceDate || inv.createdAt, timePeriod));
-  }, [filteredRawInvoices, timePeriod]);
-
-  const filteredExpenses = React.useMemo(() => {
-    return filteredRawExpenses.filter(exp => checkDateInPeriod(exp.date || exp.createdAt, timePeriod));
-  }, [filteredRawExpenses, timePeriod]);
-
-  const filteredPurchases = React.useMemo(() => {
-    return filteredRawPurchases.filter(pr => checkDateInPeriod(pr.purchaseDate || pr.createdAt, timePeriod));
-  }, [filteredRawPurchases, timePeriod]);
-
-  const stats = React.useMemo(() => {
-    let totalSales = 0, salesPaid = 0, salesDue = 0;
-    filteredInvoices.forEach(inv => {
-      totalSales += inv.totalAmount || 0;
-      salesPaid += inv.amountPaid || 0;
-      salesDue += inv.amountDue || 0;
-    });
-
-    let expensesPaid = 0, expensesPending = 0;
-    filteredExpenses.forEach(exp => {
-      if (exp.paymentStatus === 'Paid') expensesPaid += exp.amount || 0;
-      else expensesPending += exp.amount || 0;
-    });
-
-    let purchasePending = 0;
-    let totalPurchasesBilled = 0;
-    filteredPurchases.forEach(pr => {
-      purchasePending += pr.amountDue || 0;
-      totalPurchasesBilled += pr.grandTotal || pr.totalAmount || 0;
-    });
-
-    // Net Profit: Sales (Revenue) minus all expenses and purchases logged
-    const netProfit = totalSales - (expensesPaid + expensesPending + totalPurchasesBilled);
-
-    return {
-      totalSales,
-      salesPaid,
-      salesDue,
-      expensesPaid,
-      expensesPending,
-      purchasePending,
-      totalInvoices: filteredInvoices.length,
-      totalExpenses: filteredExpenses.length,
-      netProfit
-    };
-  }, [filteredInvoices, filteredExpenses, filteredPurchases]);
-
-  const expenseData = React.useMemo(() => {
-    const categoryMap = {};
-    filteredExpenses.forEach(exp => {
-      const cat = exp.category?.name || 'Unclassified';
-      categoryMap[cat] = (categoryMap[cat] || 0) + exp.amount;
-    });
-    return Object.keys(categoryMap).map(name => ({ name, value: categoryMap[name] }));
-  }, [filteredExpenses]);
-
-  const cashFlowData = React.useMemo(() => {
-    const months = [];
-    const now = new Date();
-    // Get last 6 months starting from 5 months ago
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const monthName = d.toLocaleString('default', { month: 'short' });
-      const year = d.getFullYear();
-      const monthIndex = d.getMonth();
-      months.push({
-        month: `${monthName} ${year.toString().slice(-2)}`,
-        year,
-        monthIndex,
-        Sales: 0,
-        Expenses: 0
-      });
-    }
-
-    filteredRawInvoices.forEach(inv => {
-      const dateVal = inv.invoiceDate || inv.createdAt;
-      if (!dateVal) return;
-      const d = new Date(dateVal);
-      const mIdx = d.getMonth();
-      const yVal = d.getFullYear();
-      const bucket = months.find(m => m.monthIndex === mIdx && m.year === yVal);
-      if (bucket) {
-        bucket.Sales += inv.totalAmount || 0;
-      }
-    });
-
-    filteredRawExpenses.forEach(exp => {
-      const dateVal = exp.date || exp.createdAt;
-      if (!dateVal) return;
-      const d = new Date(dateVal);
-      const mIdx = d.getMonth();
-      const yVal = d.getFullYear();
-      const bucket = months.find(m => m.monthIndex === mIdx && m.year === yVal);
-      if (bucket) {
-        bucket.Expenses += exp.amount || 0;
-      }
-    });
-
-    return months.map(({ month, Sales, Expenses }) => ({
-      month,
-      Sales,
-      Expenses
-    }));
-  }, [filteredRawInvoices, filteredRawExpenses]);
-
-  const recentActivity = React.useMemo(() => {
-    const combined = [
-      ...filteredRawInvoices.map(inv => ({
-        id: inv._id,
-        type: 'Sale',
-        title: `Invoice ${inv.invoiceNumber}`,
-        subtitle: inv.customerName || 'Direct Customer',
-        amount: inv.totalAmount || 0,
-        date: new Date(inv.invoiceDate || inv.createdAt),
-        status: inv.paymentStatus || 'Unpaid',
-        path: '/sales'
-      })),
-      ...filteredRawExpenses.map(exp => ({
-        id: exp._id,
-        type: 'Expense',
-        title: exp.title,
-        subtitle: exp.category?.name || 'Operational Cost',
-        amount: exp.amount || 0,
-        date: new Date(exp.date || exp.createdAt),
-        status: exp.paymentStatus || 'Paid',
-        path: '/expenses'
-      })),
-      ...filteredRawPurchases.map(pr => ({
-        id: pr._id,
-        type: 'Purchase',
-        title: pr.purchaseVoucherNumber || `Purchase Entry`,
-        subtitle: pr.supplierName || pr.vendor?.name || 'Supplier',
-        amount: pr.grandTotal || pr.totalAmount || 0,
-        date: new Date(pr.purchaseDate || pr.createdAt),
-        status: pr.paymentStatus || 'Unpaid',
-        path: '/purchases'
-      }))
-    ];
-
-    combined.sort((a, b) => b.date - a.date);
-    return combined.slice(0, 5);
-  }, [filteredRawInvoices, filteredRawExpenses, filteredRawPurchases]);
+  }, [companyId, timePeriod]);
 
   const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4'];
 
@@ -255,7 +88,6 @@ const Dashboard = () => {
     { label: 'Expenses', icon: <DollarSign size={20} />, path: '/expenses', color: 'emerald', desc: 'Track operational costs' },
     { label: 'Purchases', icon: <ShoppingBag size={20} />, path: '/purchases', color: 'amber', desc: 'POs, entries & vendors' },
     { label: 'Reports', icon: <Layers size={20} />, path: '/reports', color: 'purple', desc: 'Inspect operations reports' },
-    { label: 'System Settings', icon: <ShieldCheck size={20} />, path: '/settings', color: 'cyan', desc: 'Configure company profile' },
   ];
 
   const quickActions = adminQuickActions;
@@ -281,7 +113,6 @@ const Dashboard = () => {
           <div>
             <h2 className="text-base sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-1.5 flex-wrap">
               Welcome back, {currentUser.name}!
-              <Sparkles size={16} className="text-blue-500 animate-pulse" />
             </h2>
             <p className="text-[11px] text-slate-500 mt-0.5">Here's the financial status of your enterprise workspace</p>
           </div>

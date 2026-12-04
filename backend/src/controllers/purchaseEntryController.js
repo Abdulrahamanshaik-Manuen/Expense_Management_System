@@ -4,44 +4,12 @@ import Vendor from '../models/Vendor.js';
 import CompanySetting from '../models/CompanySetting.js';
 import { postPurchaseEntry, reversePurchaseEntry } from '../utils/accounting.js';
 import { generatePurchaseVoucherBuffer } from '../utils/generateInvoice.js';
-
-const getCompanyPrefix = (name) => {
-  if (!name) return 'MIT';
-  const upperName = name.toUpperCase().trim();
-  if (upperName.includes('MANUEN INFOTECH')) {
-    return 'MIT';
-  }
-  const words = upperName.split(/\s+/).filter(Boolean);
-  if (words.length >= 3) {
-    return words.slice(0, 3).map(w => w[0]).join('');
-  } else if (words.length === 2) {
-    const w1 = words[0];
-    const w2 = words[1];
-    if (w2.startsWith('INFO') && w2.length > 4) {
-      return w1[0] + 'IT';
-    }
-    return w1[0] + w2[0];
-  } else {
-    return upperName.slice(0, 3);
-  }
-};
+import { computePurchaseEntryTotals, priceToWords } from '../utils/calculations.js';
 
 // Helper to generate chronological, sequential purchase voucher numbers
 const generateVoucherNumber = async (companyId) => {
   const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  
-  let companyPrefix = 'MIT';
-  if (companyId) {
-    const company = await CompanySetting.findById(companyId);
-    if (company && company.companyName) {
-      companyPrefix = getCompanyPrefix(company.companyName);
-    }
-  } else {
-    const defaultCompany = await CompanySetting.findOne();
-    if (defaultCompany && defaultCompany.companyName) {
-      companyPrefix = getCompanyPrefix(defaultCompany.companyName);
-    }
-  }
+  const companyPrefix = await CompanySetting.getRequiredPrefix(companyId);
 
   const prefix = `${companyPrefix}-PV${todayStr}`;
   const count = await PurchaseEntry.countDocuments({
@@ -119,6 +87,15 @@ export const createPurchaseEntry = async (req, res) => {
     }
 
     const purchaseVoucherNumber = await generateVoucherNumber(companyId);
+    const computed = computePurchaseEntryTotals({
+      items: parsedItems,
+      transportationCharges,
+      packingCharges,
+      loadingUnloadingCharges,
+      otherCharges,
+      amountPaid,
+      paymentStatus,
+    });
 
     const entry = new PurchaseEntry({
       poRef: poRef || null,
@@ -135,28 +112,28 @@ export const createPurchaseEntry = async (req, res) => {
       supplierEmail: vendorDoc.email || '',
       supplierAddress: vendorDoc.address || '',
       // Items (Strictly excluding GST and HSN/SAC)
-      items: parsedItems,
+      items: computed.items,
       // Overhead Charges
       transportationCharges: Number(transportationCharges || 0),
       packingCharges: Number(packingCharges || 0),
       loadingUnloadingCharges: Number(loadingUnloadingCharges || 0),
       otherCharges: Number(otherCharges || 0),
-      // Summary Breakdown
-      subTotal: Number(subTotal),
-      totalDiscount: Number(totalDiscount || 0),
-      additionalChargesTotal: Number(additionalChargesTotal || 0),
-      grandTotal: Number(grandTotal),
-      totalAmount: Number(grandTotal), // legacy compatibility
+      // Summary Breakdown (computed server-side)
+      subTotal: computed.subTotal,
+      totalDiscount: computed.totalDiscount,
+      additionalChargesTotal: computed.additionalChargesTotal,
+      grandTotal: computed.grandTotal,
+      totalAmount: computed.grandTotal, // legacy compatibility
       // Payments info
-      paymentStatus: paymentStatus || 'Unpaid',
+      paymentStatus: computed.paymentStatus,
       paymentMode: paymentMode || 'Cash',
-      amountPaid: Number(amountPaid || 0),
-      amountDue: Number(amountDue),
+      amountPaid: computed.amountPaid,
+      amountDue: computed.amountDue,
       paymentReferenceNumber: paymentReferenceNumber || '',
       notes: notes || '',
       invoiceUrl,
       addedBy: req.user._id,
-      companyId: companyId || '6a0d837fd7ace7063e6a8379',
+      ...(companyId ? { companyId } : {}),
     });
 
     const createdEntry = await entry.save();
@@ -171,7 +148,7 @@ export const createPurchaseEntry = async (req, res) => {
 
     res.status(201).json(createdEntry);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(error.statusCode || 500).json({ message: error.message });
   }
 };
 
@@ -206,12 +183,24 @@ export const getPurchaseEntries = async (req, res) => {
         plain.grandTotal = plain.totalAmount || 0;
         plain.paymentStatus = plain.paymentStatus === 'Pending' ? 'Unpaid' : plain.paymentStatus;
       }
+      plain.amountInWords = priceToWords(plain.grandTotal || plain.totalAmount || 0);
       return plain;
     });
 
     res.json(entries);
   } catch (error) {
     res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Calculate Purchase Entry totals server-side for live form preview
+// @route   POST /api/purchase-entries/calculate
+// @access  Private
+export const calculatePurchaseEntry = (req, res) => {
+  try {
+    res.json(computePurchaseEntryTotals(req.body || {}));
+  } catch (error) {
+    res.status(400).json({ message: error.message });
   }
 };
 
@@ -289,23 +278,33 @@ export const updatePurchaseEntry = async (req, res) => {
     entry.supplierEmail = vendorDoc.email || '';
     entry.supplierAddress = vendorDoc.address || '';
 
-    // Items & Financials
-    entry.items = parsedItems;
+    // Items & Financials (computed server-side)
+    const computed = computePurchaseEntryTotals({
+      items: parsedItems,
+      transportationCharges,
+      packingCharges,
+      loadingUnloadingCharges,
+      otherCharges,
+      amountPaid,
+      paymentStatus,
+    });
+
+    entry.items = computed.items;
     entry.transportationCharges = Number(transportationCharges || 0);
     entry.packingCharges = Number(packingCharges || 0);
     entry.loadingUnloadingCharges = Number(loadingUnloadingCharges || 0);
     entry.otherCharges = Number(otherCharges || 0);
-    entry.subTotal = Number(subTotal);
-    entry.totalDiscount = Number(totalDiscount || 0);
-    entry.additionalChargesTotal = Number(additionalChargesTotal || 0);
-    entry.grandTotal = Number(grandTotal);
-    entry.totalAmount = Number(grandTotal); // legacy compatibility
+    entry.subTotal = computed.subTotal;
+    entry.totalDiscount = computed.totalDiscount;
+    entry.additionalChargesTotal = computed.additionalChargesTotal;
+    entry.grandTotal = computed.grandTotal;
+    entry.totalAmount = computed.grandTotal; // legacy compatibility
 
     // Payments
-    entry.paymentStatus = paymentStatus || 'Unpaid';
+    entry.paymentStatus = computed.paymentStatus;
     entry.paymentMode = paymentMode || 'Cash';
-    entry.amountPaid = Number(amountPaid || 0);
-    entry.amountDue = Number(amountDue);
+    entry.amountPaid = computed.amountPaid;
+    entry.amountDue = computed.amountDue;
     entry.paymentReferenceNumber = paymentReferenceNumber || '';
 
     entry.notes = notes || '';

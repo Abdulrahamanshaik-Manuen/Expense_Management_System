@@ -1,8 +1,17 @@
 import axios from 'axios';
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
 const API = axios.create({
-  baseURL: 'http://localhost:5000/api',
+  baseURL: API_BASE_URL ? `${API_BASE_URL}/api` : '/api',
 });
+
+export const resolveAssetUrl = (url) => {
+  if (!url) return '';
+  if (url.startsWith('data:') || url.startsWith('http')) return url;
+  const normalized = url.startsWith('/') ? url : `/${url}`;
+  return API_BASE_URL ? `${API_BASE_URL}${normalized}` : normalized;
+};
 
 // Interceptor to automatically attach JWT token on all requests
 API.interceptors.request.use((config) => {

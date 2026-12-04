@@ -2,6 +2,14 @@ import SupplierLedger from '../models/SupplierLedger.js';
 import FinancialAccount from '../models/FinancialAccount.js';
 import SaleInvoice from '../models/SaleInvoice.js';
 import Expense from '../models/Expense.js';
+import PurchaseEntry from '../models/PurchaseEntry.js';
+import CompanySetting from '../models/CompanySetting.js';
+import {
+  computeDashboardData,
+  computeAnalyticsData,
+  computeReportsData,
+  computeQuotationTotals,
+} from '../utils/calculations.js';
 
 // @desc    Get ledger statement for a specific vendor
 // @route   GET /api/vendors/:id/ledger
@@ -71,13 +79,12 @@ export const getFinancialsReport = async (req, res) => {
     const bankJournal = await FinancialAccount.find({ accountName: 'Cash/Bank' });
     const totalBankDebits = bankJournal.reduce((sum, a) => sum + (a.debit || 0), 0);
     const totalBankCredits = bankJournal.reduce((sum, a) => sum + (a.credit || 0), 0);
-    // Estimated initial bank balance + sales cash collected - payments
     const cashCollectedSales = salesInvoices.reduce((sum, s) => sum + (s.amountPaid || 0), 0);
     const cashOutflowPurchases = totalBankCredits;
     const cashOutflowExpenses = rawExpenses.reduce((sum, e) => sum + (e.amount || 0), 0);
-    
-    // Net operating cash balance (estimated starting at 5,00,000 baseline)
-    const netCashBalance = 500000 + cashCollectedSales - cashOutflowPurchases - cashOutflowExpenses;
+
+    // Net operating cash balance derived from actual recorded inflows and outflows
+    const netCashBalance = totalBankDebits + cashCollectedSales - cashOutflowPurchases - cashOutflowExpenses;
 
     res.json({
       revenue: {
@@ -100,6 +107,104 @@ export const getFinancialsReport = async (req, res) => {
         netCashBalance,
       }
     });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Get computed Dashboard KPIs, charts, and recent activity
+// @route   GET /api/accounting/dashboard
+// @access  Private
+export const getDashboardSummary = async (req, res) => {
+  try {
+    const { companyId = '', timePeriod = 'All Time' } = req.query;
+    const [invoices, expenses, purchaseEntries] = await Promise.all([
+      SaleInvoice.find({}),
+      Expense.find({}).populate('category', 'name'),
+      PurchaseEntry.find({}).populate('vendor', 'name'),
+    ]);
+    res.json(computeDashboardData({ invoices, expenses, purchaseEntries, companyId, timePeriod }));
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Get computed Analytics KPIs, timelines, categories, and ledger feed
+// @route   GET /api/accounting/analytics
+// @access  Private
+export const getAnalyticsSummary = async (req, res) => {
+  try {
+    const { companyId = '', timePeriod = 'All Time', txFilter = 'All', searchTerm = '' } = req.query;
+    const [invoices, expenses, purchaseEntries, activeCompany] = await Promise.all([
+      SaleInvoice.find({}).populate('companyId', 'companyName'),
+      Expense.find({}).populate('category', 'name').populate('companyId', 'companyName'),
+      PurchaseEntry.find({}).populate('companyId', 'companyName'),
+      companyId ? CompanySetting.findById(companyId).select('companyName') : CompanySetting.findOne().select('companyName'),
+    ]);
+    res.json(
+      computeAnalyticsData({
+        invoices,
+        expenses,
+        purchaseEntries,
+        companyId,
+        activeCompanyName: activeCompany?.companyName || '—',
+        timePeriod,
+        txFilter,
+        searchTerm,
+      })
+    );
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Get filtered and aggregated Reports data
+// @route   GET /api/accounting/reports
+// @access  Private
+export const getReportsSummary = async (req, res) => {
+  try {
+    const { companyId = '', searchTerm = '', fromDate = '', toDate = '' } = req.query;
+    const [expenses, purchaseEntries, invoices] = await Promise.all([
+      Expense.find({}).sort({ date: -1, createdAt: -1 }).populate('addedBy', 'name email').populate('category', 'name description').populate('companyId'),
+      PurchaseEntry.find({}).populate('vendor', 'name email gstNumber phone address').populate('poRef', 'poNumber').populate('addedBy', 'name email').populate('companyId').sort({ purchaseDate: -1, createdAt: -1 }),
+      SaleInvoice.find({}).sort({ invoiceDate: -1, createdAt: -1 }).populate('createdBy', 'name email').populate('companyId'),
+    ]);
+    res.json(computeReportsData({ expenses, purchaseEntries, invoices, companyId, searchTerm, fromDate, toDate }));
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Calculate Quotation totals and GST server-side
+// @route   POST /api/accounting/quotations/calculate
+// @access  Private
+export const calculateQuotation = (req, res) => {
+  try {
+    const { items = [], taxRate = 18 } = req.body;
+    res.json(computeQuotationTotals({ items, taxRate }));
+  } catch (error) {
+    res.status(400).json({ message: error.message });
+  }
+};
+
+// @desc    Get computed Purchase Dues summary for Purchases page KPI
+// @route   GET /api/accounting/purchases-summary
+// @access  Private
+export const getPurchasesSummary = async (req, res) => {
+  try {
+    const { companyId = '', month = 'All', year = 'All' } = req.query;
+    const entries = await PurchaseEntry.find({});
+    const filtered = entries.filter((entry) => {
+      if (companyId && String(entry.companyId?._id || entry.companyId || '') !== String(companyId)) {
+        return false;
+      }
+      const entryDate = new Date(entry.purchaseDate || entry.createdAt);
+      if (month !== 'All' && (entryDate.getMonth() + 1) !== parseInt(month, 10)) return false;
+      if (year !== 'All' && entryDate.getFullYear() !== parseInt(year, 10)) return false;
+      return true;
+    });
+    const totalDues = filtered.reduce((sum, item) => sum + (item.amountDue || 0), 0);
+    res.json({ totalDues });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

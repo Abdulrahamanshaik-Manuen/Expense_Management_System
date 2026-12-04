@@ -2,6 +2,7 @@ import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, Align
 import PDFDocument from 'pdfkit';
 import { getStreamAsBuffer } from 'get-stream';
 import CompanySetting from '../models/CompanySetting.js';
+import { priceToWords } from './calculations.js';
 import path from 'path';
 import fs from 'fs';
 
@@ -9,39 +10,15 @@ import fs from 'fs';
 // HELPERS
 // ─────────────────────────────────────────────────────────────
 
-/** Indian Currency Number-to-Words */
-function priceToWords(price, currency = 'INR') {
-  const unitName = 'Rupees';
-
-  const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ',
-    'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ',
-    'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
-  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-  let num = Math.floor(price);
-  if (num === 0) return `Zero ${unitName} only`;
-
-  if ((num = num.toString()).length > 9) return 'Overflow';
-  const n = ('000000000' + num).substr(-9).match(/^(\d{2})(\d{2})(\d{2})(\d{1})(\d{2})$/);
-  if (!n) return '';
-  let str = '';
-  str += (Number(n[1]) !== 0) ? (a[Number(n[1])] || b[n[1][0]] + ' ' + a[n[1][1]]) + 'Crore ' : '';
-  str += (Number(n[2]) !== 0) ? (a[Number(n[2])] || b[n[2][0]] + ' ' + a[n[2][1]]) + 'Lakh ' : '';
-  str += (Number(n[3]) !== 0) ? (a[Number(n[3])] || b[n[3][0]] + ' ' + a[n[3][1]]) + 'Thousand ' : '';
-  str += (Number(n[4]) !== 0) ? (a[Number(n[4])] || b[n[4][0]] + ' ' + a[n[4][1]]) + 'Hundred ' : '';
-  str += (Number(n[5]) !== 0) ? ((str !== '') ? 'and ' : '') + (a[Number(n[5])] || b[n[5][0]] + ' ' + a[n[5][1]]) + unitName + ' ' : unitName + ' ';
-  return str.trim() + ' only';
-}
-
 /** Draw vector logo when no image uploaded */
 function drawVectorLogo(doc, x, y, companyName) {
   doc.fillColor('#002e6e').rect(x, y, 32, 32).fill();
   doc.fillColor('#2fa64f').circle(x + 16, y + 10, 4).fill();
   doc.moveTo(x + 8, y + 26).lineTo(x + 16, y + 16).lineTo(x + 24, y + 26).fillColor('#ffffff').fill();
   doc.rect(x + 14, y + 20, 4, 8).fillColor('#2fa64f').fill();
-  doc.fontSize(14).font('Helvetica-Bold').fillColor('#002e6e').text(companyName, x + 40, y + 2);
-  doc.moveTo(x + 40, y + 18).lineTo(x + 200, y + 18).strokeColor('#002e6e').lineWidth(1).stroke();
-  doc.moveTo(x + 40, y + 20).lineTo(x + 200, y + 20).strokeColor('#2fa64f').lineWidth(1).stroke();
-  doc.fontSize(7.5).font('Helvetica-Bold').fillColor('#2fa64f').text('I N F O T E C H', x + 65, y + 23);
+  doc.fontSize(14).font('Helvetica-Bold').fillColor('#002e6e').text(companyName, x + 40, y + 8);
+  doc.moveTo(x + 40, y + 26).lineTo(x + 200, y + 26).strokeColor('#002e6e').lineWidth(1).stroke();
+  doc.moveTo(x + 40, y + 28).lineTo(x + 200, y + 28).strokeColor('#2fa64f').lineWidth(1).stroke();
 }
 
 /** Get logo source (Buffer for Base64 Data URL, Path for legacy files, or null) */
@@ -65,7 +42,7 @@ function getLogoSource(logoUrl) {
   return null;
 }
 
-/** Fetch settings from DB, create defaults if none exist */
+/** Fetch settings from DB; fail explicitly if no company profile has been configured */
 async function getSettings(companyId = null) {
   let settings;
   if (companyId) {
@@ -79,7 +56,7 @@ async function getSettings(companyId = null) {
     settings = await CompanySetting.findOne();
   }
   if (!settings) {
-    settings = await CompanySetting.create({});
+    throw new Error('No company profile configured. Please create a company profile in Settings first.');
   }
   return settings;
 }
@@ -346,7 +323,7 @@ export async function generateInvoiceBuffer(invoice, format) {
             new Paragraph({
               alignment: AlignmentType.RIGHT,
               children: [
-                new TextRun({ text: 'Authorized Signatory: Chief Procurement Officer', size: 16, color: '333333' }),
+                new TextRun({ text: 'Authorized Signatory', size: 16, color: '333333' }),
               ],
             }),
             new Paragraph({ text: '' }),
@@ -648,7 +625,7 @@ function _drawInvoicePDF(
   if (isPO) {
     rowY += 65;
     doc.fontSize(8.5).font('Helvetica-Bold').fillColor('#000000').text('Corporate Authorizations', rightX, rowY);
-    doc.fontSize(8).font('Helvetica').fillColor('#333333').text('Authorized Signatory: Chief Procurement Officer', rightX + 10, rowY + 13);
+    doc.fontSize(8).font('Helvetica').fillColor('#333333').text('Authorized Signatory', rightX + 10, rowY + 13);
 
     rowY += 45;
     doc.moveTo(rightX + 10, rowY).lineTo(rightX + 180, rowY).strokeColor('#94a3b8').lineWidth(0.5).stroke();

@@ -44,7 +44,6 @@ const purchaseOrderSchema = new mongoose.Schema(
     companyId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'CompanySetting',
-      default: '6a0d837fd7ace7063e6a8379',
     },
   },
   {

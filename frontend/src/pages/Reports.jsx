@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { capturePreviewAsPDF } from '../utils/capturePreviewAsPDF';
-import API from '../services/api';
+import API, { resolveAssetUrl } from '../services/api';
 import {
   Search, 
   Calendar, 
@@ -22,39 +22,15 @@ import {
   Landmark,
   FileCheck,
   ChevronRight,
-  Sparkles,
   TrendingDown,
   FileText,
   Activity,
   Download
 } from 'lucide-react';
 
-/** Indian/Western Currency Number-to-Words */
-function priceToWords(price, currency = 'INR') {
-  const unitName = 'Rupees';
-
-  const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ',
-    'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ',
-    'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
-  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-  let num = Math.floor(price);
-  if (num === 0) return `Zero ${unitName} only`;
-
-  if ((num = num.toString()).length > 9) return 'Overflow';
-  const n = ('000000000' + num).substr(-9).match(/^(\d{2})(\d{2})(\d{2})(\d{1})(\d{2})$/);
-  if (!n) return '';
-  let str = '';
-  str += (Number(n[1]) !== 0) ? (a[Number(n[1])] || b[n[1][0]] + ' ' + a[n[1][1]]) + 'Crore ' : '';
-  str += (Number(n[2]) !== 0) ? (a[Number(n[2])] || b[n[2][0]] + ' ' + a[n[2][1]]) + 'Lakh ' : '';
-  str += (Number(n[3]) !== 0) ? (a[Number(n[3])] || b[n[3][0]] + ' ' + a[n[3][1]]) + 'Thousand ' : '';
-  str += (Number(n[4]) !== 0) ? (a[Number(n[4])] || b[n[4][0]] + ' ' + a[n[4][1]]) + 'Hundred ' : '';
-  str += (Number(n[5]) !== 0) ? ((str !== '') ? 'and ' : '') + (a[Number(n[5])] || b[n[5][0]] + ' ' + a[n[5][1]]) + unitName + ' ' : unitName + ' ';
-  return str.trim() + ' only';
-}
-
 const Reports = () => {
   const [activeTab, setActiveTab] = useState('expenses'); // expenses, purchases, sales
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   
@@ -62,12 +38,18 @@ const Reports = () => {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
-  // Loaded DB data
-  const [expenses, setExpenses] = useState([]);
+  // Backend-computed report data & company metadata
+  const [reportData, setReportData] = useState({
+    filteredExpenses: [],
+    expenseMetrics: { total: 0, paid: 0, remaining: 0 },
+    filteredPurchases: [],
+    purchaseMetrics: { total: 0, paid: 0, remaining: 0 },
+    filteredInvoices: [],
+    salesMetrics: { total: 0, tax: 0, net: 0 },
+  });
   const [categories, setCategories] = useState([]);
-  const [purchaseEntries, setPurchaseEntries] = useState([]);
-  const [invoices, setInvoices] = useState([]); // SaleInvoices
   const [companyProfiles, setCompanyProfiles] = useState([]);
+  const [activeCompanyId, setActiveCompanyId] = useState(localStorage.getItem('selectedCompanyId') || '');
 
   // Preview & Download States
   const [selectedInvoice, setSelectedInvoice] = useState(null);
@@ -98,114 +80,81 @@ const Reports = () => {
   const [capturingExpPDF, setCapturingExpPDF] = useState(false);
   const [capturingPvPDF, setCapturingPvPDF] = useState(false);
 
-  const activeCompanyId = localStorage.getItem('selectedCompanyId');
   const activeCompany = companyProfiles.find(p => p._id === activeCompanyId) || companyProfiles[0];
   const activeCurrency = activeCompany?.currency || 'INR';
   const currencySymbol = '';
 
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      setError('');
-      const [expRes, catRes, purchaseRes, invRes, settingsRes] = await Promise.all([
-        API.get('/expenses'),
-        API.get('/expense-categories'),
-        API.get('/purchase-entries'),
-        API.get('/invoices'),
-        API.get('/settings')
-      ]);
-      setExpenses(expRes.data);
-      setCategories(catRes.data);
-      setPurchaseEntries(purchaseRes.data);
-      setInvoices(invRes.data);
-      setCompanyProfiles(settingsRes.data);
-      if (settingsRes.data?.length > 0) {
-        setSelectedCompanyId(localStorage.getItem('selectedCompanyId') || settingsRes.data[0]._id);
-      }
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to fetch registry data for reports');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchData();
+    const handleCompanyChange = () => {
+      setActiveCompanyId(localStorage.getItem('selectedCompanyId') || '');
+    };
+    window.addEventListener('company-changed', handleCompanyChange);
+    return () => window.removeEventListener('company-changed', handleCompanyChange);
   }, []);
 
-  // Helper: Date filter logic
-  const checkDateInRange = (dateValue) => {
-    if (!dateValue) return true;
-    const dateObj = new Date(dateValue);
-    
-    if (fromDate) {
-      const fromStart = new Date(fromDate + 'T00:00:00');
-      if (dateObj < fromStart) return false;
-    }
-    
-    if (toDate) {
-      const toEnd = new Date(toDate + 'T23:59:59');
-      if (dateObj > toEnd) return false;
-    }
-    
-    return true;
-  };
+  useEffect(() => {
+    const fetchMetadata = async () => {
+      try {
+        const [catRes, settingsRes] = await Promise.all([
+          API.get('/expense-categories'),
+          API.get('/settings'),
+        ]);
+        setCategories(catRes.data);
+        setCompanyProfiles(settingsRes.data);
+        if (settingsRes.data?.length > 0) {
+          setSelectedCompanyId(localStorage.getItem('selectedCompanyId') || settingsRes.data[0]._id);
+        }
+      } catch (err) {
+        console.error('Failed to load report metadata:', err);
+      }
+    };
+    fetchMetadata();
+  }, []);
 
-  // 1. FILTERED EXPENSES
-  const filteredExpenses = expenses.filter(exp => {
-    const matchCompany = !activeCompanyId || (exp.companyId?._id || exp.companyId) === activeCompanyId;
-    if (!matchCompany) return false;
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        setError('');
+        const res = await API.get('/accounting/reports', {
+          params: {
+            companyId: activeCompanyId || undefined,
+            searchTerm: searchTerm || undefined,
+            fromDate: fromDate || undefined,
+            toDate: toDate || undefined,
+          },
+        });
+        if (!cancelled) {
+          setReportData(res.data);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.response?.data?.message || 'Failed to fetch registry data for reports');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }, 150);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [activeCompanyId, searchTerm, fromDate, toDate]);
 
-    const matchSearch = 
-      exp.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (exp.category?.name && exp.category.name.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (exp.paidTo && exp.paidTo.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (exp.notes && exp.notes.toLowerCase().includes(searchTerm.toLowerCase()));
-    
-    return matchSearch && checkDateInRange(exp.date);
-  });
+  const {
+    filteredExpenses,
+    expenseMetrics,
+    filteredPurchases,
+    purchaseMetrics,
+    filteredInvoices,
+    salesMetrics,
+  } = reportData;
 
-  // Expenses Metrics
-  const expenseTotal = filteredExpenses.reduce((sum, e) => sum + (e.amount || 0), 0);
-  const expensePaid = filteredExpenses.filter(e => e.paymentStatus === 'Paid').reduce((sum, e) => sum + (e.amount || 0), 0);
-  const expenseRemaining = filteredExpenses.filter(e => e.paymentStatus !== 'Paid').reduce((sum, e) => sum + (e.amount || 0), 0);
-
-  // 2. FILTERED PURCHASES
-  const filteredPurchases = purchaseEntries.filter(entry => {
-    const matchCompany = !activeCompanyId || (entry.companyId?._id || entry.companyId) === activeCompanyId;
-    if (!matchCompany) return false;
-
-    const matchSearch = 
-      (entry.invoiceNumber && entry.invoiceNumber.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (entry.supplierName && entry.supplierName.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (entry.vendor?.name && entry.vendor.name.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (entry.purchaseVoucherNumber && entry.purchaseVoucherNumber.toLowerCase().includes(searchTerm.toLowerCase()));
-
-    return matchSearch && checkDateInRange(entry.purchaseDate || entry.createdAt);
-  });
-
-  // Purchases Metrics
-  const purchaseTotal = filteredPurchases.reduce((sum, p) => sum + (p.grandTotal || p.totalAmount || 0), 0);
-  const purchasePaid = filteredPurchases.reduce((sum, p) => sum + (p.amountPaid || 0), 0);
-  const purchaseRemaining = filteredPurchases.reduce((sum, p) => sum + (p.amountDue || 0), 0);
-
-  // 3. FILTERED INVOICES (SALES REVENUE)
-  const filteredInvoices = invoices.filter(inv => {
-    const matchCompany = !activeCompanyId || (inv.companyId?._id || inv.companyId) === activeCompanyId;
-    if (!matchCompany) return false;
-
-    const matchSearch = 
-      (inv.invoiceNumber && inv.invoiceNumber.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (inv.customerName && inv.customerName.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (inv.customerCompany && inv.customerCompany.toLowerCase().includes(searchTerm.toLowerCase()));
-
-    return matchSearch && checkDateInRange(inv.invoiceDate || inv.createdAt);
-  });
-
-  // Sales Metrics
-  const salesTotal = filteredInvoices.reduce((sum, s) => sum + (s.totalAmount || 0), 0);
-  const salesTax = filteredInvoices.reduce((sum, s) => sum + (s.taxAmount || 0), 0);
-  const salesNet = salesTotal - salesTax;
+  const { total: expenseTotal, paid: expensePaid, remaining: expenseRemaining } = expenseMetrics;
+  const { total: purchaseTotal, paid: purchasePaid, remaining: purchaseRemaining } = purchaseMetrics;
+  const { total: salesTotal, tax: salesTax, net: salesNet } = salesMetrics;
 
   // Universal Invoice PDF/Word downloader
   const downloadInvoice = async (id, invoiceNumber, format) => {
@@ -327,9 +276,9 @@ const Reports = () => {
         new Date(inv.invoiceDate || inv.createdAt).toLocaleDateString(),
         inv.customerName,
         inv.customerCompany || '',
-        (inv.totalAmount - inv.taxAmount).toFixed(2),
-        inv.taxAmount.toFixed(2),
-        inv.totalAmount.toFixed(2),
+        (inv.baseAmount ?? 0).toFixed(2),
+        (inv.taxAmount ?? 0).toFixed(2),
+        (inv.totalAmount ?? 0).toFixed(2),
         activeCurrency,
         inv.paymentStatus
       ]);
@@ -359,7 +308,6 @@ const Reports = () => {
           <div>
             <h2 className="text-base sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-1.5 flex-wrap">
               Financial Registry Reports
-              <Sparkles size={16} className="text-blue-500 animate-pulse" />
             </h2>
             <p className="text-[11px] text-slate-500 mt-0.5">Generate, filter, and inspect detailed operation reports</p>
           </div>
@@ -773,7 +721,7 @@ const Reports = () => {
                                 {currencySymbol}{inv.totalAmount.toLocaleString()}
                               </p>
                               <p className="text-[10px] text-slate-500 mt-0.5">
-                                Net: {currencySymbol}{(inv.totalAmount - inv.taxAmount).toLocaleString()}
+                                Net: {currencySymbol}{(inv.baseAmount ?? 0).toLocaleString()}
                               </p>
                             </td>
                             <td className="px-6 py-4 text-right">
@@ -832,39 +780,18 @@ const Reports = () => {
       {showInvoicePreviewModal && selectedInvoice && (() => {
         const activeBiller = (selectedInvoice.companyId && typeof selectedInvoice.companyId === 'object' && selectedInvoice.companyId.companyName)
           ? selectedInvoice.companyId
-          : companyProfiles.find(c => c._id === selectedCompanyId) || companyProfiles[0] || {
-            companyName: 'SYSTEM DEFAULT BILLER',
-            gstNumber: 'N/A',
-            companyEmail: 'billing@biller.com',
-            companyPhone: 'N/A',
-            companyAddress: 'Registered Business Address',
-            bankName: 'N/A',
-            bankAccountNumber: 'N/A',
-            ifscCode: 'N/A'
-          };
+          : companyProfiles.find(c => c._id === selectedCompanyId) || companyProfiles[0] || {};
 
-        const itemsList = (selectedInvoice.items || []).map((item) => {
-          const name = item.name || item.description || 'Line Item';
-          const qty = item.quantity || 1;
-          const price = item.price || item.unitPrice || 0;
-          const discount = item.discount || 0;
-          const taxRate = item.taxRate !== undefined ? item.taxRate : 18;
-          
-          const subtotal = (qty * price) - discount;
-          const taxAmount = subtotal * (taxRate / 100);
-          const total = subtotal + taxAmount;
-
-          return { name, qty, price, discount, taxRate, subtotal, taxAmount, total };
-        });
-
-        const totalAmountVal = Number(selectedInvoice.totalAmount || selectedInvoice.total || itemsList.reduce((acc, item) => acc + item.total, 0)) || 0;
-        const taxAmountVal   = Number(selectedInvoice.taxAmount)   || (totalAmountVal * 18 / 118);
-        const cgstVal        = taxAmountVal / 2;
-        const sgstVal        = taxAmountVal / 2;
-        const baseAmountVal  = totalAmountVal - taxAmountVal;
-        const totalQuantity  = (selectedInvoice.items || []).reduce((s, i) => s + (i.quantity || 1), 0);
-        const amountPaidVal  = Number(selectedInvoice.amountPaid || 0);
-        const amountDueVal   = Number(selectedInvoice.amountDue !== undefined ? selectedInvoice.amountDue : (totalAmountVal - amountPaidVal));
+        const summary = selectedInvoice.summary || {};
+        const itemsList = summary.items || [];
+        const totalAmountVal = Number(summary.totalAmount || 0);
+        const taxAmountVal   = Number(summary.taxAmount || 0);
+        const cgstVal        = Number(summary.cgstAmount || 0);
+        const sgstVal        = Number(summary.sgstAmount || 0);
+        const baseAmountVal  = Number(summary.baseAmount || 0);
+        const totalQuantity  = Number(summary.totalQuantity || 0);
+        const amountPaidVal  = Number(summary.amountPaid || 0);
+        const amountDueVal   = Number(summary.amountDue || 0);
 
         return (
           <div className="fixed inset-0 bg-slate-955/40 backdrop-blur-sm z-50 flex items-start justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in">
@@ -901,14 +828,14 @@ const Reports = () => {
                     {activeBiller.logoSquareUrl ? (
                       <div className="flex items-center gap-3">
                         <img 
-                          src={activeBiller.logoSquareUrl.startsWith('http') || activeBiller.logoSquareUrl.startsWith('data:') ? activeBiller.logoSquareUrl : `http://localhost:5000${activeBiller.logoSquareUrl}`} 
+                          src={resolveAssetUrl(activeBiller.logoSquareUrl)} 
                           alt="Company Logo" 
                           className="w-20 h-20 object-contain"
                           onError={(e) => { e.target.style.display = 'none'; }}
                         />
                         {activeBiller.logoUrl ? (
                           <img 
-                            src={activeBiller.logoUrl.startsWith('http') || activeBiller.logoUrl.startsWith('data:') ? activeBiller.logoUrl : `http://localhost:5000${activeBiller.logoUrl}`} 
+                            src={resolveAssetUrl(activeBiller.logoUrl)} 
                             alt="Brand Logo" 
                             className="h-20 object-contain"
                             onError={(e) => { e.target.style.display = 'none'; }}
@@ -919,7 +846,7 @@ const Reports = () => {
                       </div>
                     ) : activeBiller.logoUrl ? (
                       <img 
-                        src={activeBiller.logoUrl.startsWith('http') || activeBiller.logoUrl.startsWith('data:') ? activeBiller.logoUrl : `http://localhost:5000${activeBiller.logoUrl}`} 
+                        src={resolveAssetUrl(activeBiller.logoUrl)} 
                         alt="Brand Logo" 
                         className="h-20 object-contain"
                         onError={(e) => { e.target.style.display = 'none'; }}
@@ -932,10 +859,9 @@ const Reports = () => {
                           <div className="absolute bottom-1 w-1.5 h-2.5 bg-[#2fa64f]"></div>
                         </div>
                         <div>
-                          <h2 className="text-[17px] font-black text-[#002e6e] leading-none select-none tracking-tight">{activeBiller.companyName?.toUpperCase()}</h2>
+                          <h2 className="text-[17px] font-black text-[#002e6e] leading-none select-none tracking-tight">{activeBiller.companyName?.toUpperCase() || '—'}</h2>
                           <div className="h-[1.5px] bg-[#002e6e] mt-1.5 w-32"></div>
                           <div className="h-[1.5px] bg-[#2fa64f] mt-[1px] w-32"></div>
-                          <p className="text-[8px] font-black text-[#2fa64f] tracking-[0.25em] mt-1 text-center w-32 uppercase leading-none">i n f o t e c h</p>
                         </div>
                       </div>
                     )}
@@ -992,7 +918,7 @@ const Reports = () => {
                     </thead>
                     <tbody className="divide-y divide-black">
                       {itemsList.map((item, idx) => {
-                        const itemBaseAmount = item.qty * item.price;
+                        const itemBaseAmount = item.subtotal ?? 0;
                         return (
                           <tr key={idx} className="h-7">
                             <td className="border-r border-black p-2 text-center">{idx + 1}</td>
@@ -1092,7 +1018,7 @@ const Reports = () => {
                   {/* Amount in words (Right - 6 cols) */}
                   <div className="md:col-span-6 space-y-1 md:pl-6 md:border-l md:border-slate-200">
                     <p className="text-slate-500 font-medium select-none">Total Amount (in words):</p>
-                    <p className="font-bold text-black pr-4">{priceToWords(totalAmountVal)}</p>
+                    <p className="font-bold text-black pr-4">{summary.amountInWords || ''}</p>
                   </div>
                 </div>
 
@@ -1184,14 +1110,14 @@ const Reports = () => {
                     {activeCompany.logoSquareUrl ? (
                       <div className="flex items-center gap-3">
                         <img 
-                          src={activeCompany.logoSquareUrl.startsWith('http') || activeCompany.logoSquareUrl.startsWith('data:') ? activeCompany.logoSquareUrl : `http://localhost:5000${activeCompany.logoSquareUrl}`} 
+                          src={resolveAssetUrl(activeCompany.logoSquareUrl)} 
                           alt="Company Logo" 
                           className="w-20 h-20 object-contain"
                           onError={(e) => { e.target.style.display = 'none'; }}
                         />
                         {activeCompany.logoUrl ? (
                           <img 
-                            src={activeCompany.logoUrl.startsWith('http') || activeCompany.logoUrl.startsWith('data:') ? activeCompany.logoUrl : `http://localhost:5000${activeCompany.logoUrl}`} 
+                            src={resolveAssetUrl(activeCompany.logoUrl)} 
                             alt="Brand Logo" 
                             className="h-20 object-contain"
                             onError={(e) => { e.target.style.display = 'none'; }}
@@ -1202,7 +1128,7 @@ const Reports = () => {
                       </div>
                     ) : activeCompany.logoUrl ? (
                       <img 
-                        src={activeCompany.logoUrl.startsWith('http') || activeCompany.logoUrl.startsWith('data:') ? activeCompany.logoUrl : `http://localhost:5000${activeCompany.logoUrl}`} 
+                        src={resolveAssetUrl(activeCompany.logoUrl)} 
                         alt="Brand Logo" 
                         className="h-20 object-contain"
                         onError={(e) => { e.target.style.display = 'none'; }}
@@ -1265,7 +1191,7 @@ const Reports = () => {
 
                 <div className="space-y-1 text-[10px] pt-4">
                   <p className="text-slate-500 font-medium select-none">Amount in words ({activeCompany.currency || activeCurrency} Speller):</p>
-                  <p className="font-bold text-black">{priceToWords(selectedExpense.amount, activeCompany.currency || activeCurrency)}</p>
+                  <p className="font-bold text-black">{selectedExpense.amountInWords || ''}</p>
                 </div>
 
                 <div className="pt-8 flex justify-between text-[10px] font-bold select-none text-black">
@@ -1350,14 +1276,14 @@ const Reports = () => {
                     {activeCompany.logoSquareUrl ? (
                       <div className="flex items-center gap-3">
                         <img 
-                          src={activeCompany.logoSquareUrl.startsWith('http') || activeCompany.logoSquareUrl.startsWith('data:') ? activeCompany.logoSquareUrl : `http://localhost:5000${activeCompany.logoSquareUrl}`} 
+                          src={resolveAssetUrl(activeCompany.logoSquareUrl)} 
                           alt="Company Logo" 
                           className="w-20 h-20 object-contain"
                           onError={(e) => { e.target.style.display = 'none'; }}
                         />
                         {activeCompany.logoUrl ? (
                           <img 
-                            src={activeCompany.logoUrl.startsWith('http') || activeCompany.logoUrl.startsWith('data:') ? activeCompany.logoUrl : `http://localhost:5000${activeCompany.logoUrl}`} 
+                            src={resolveAssetUrl(activeCompany.logoUrl)} 
                             alt="Brand Logo" 
                             className="h-20 object-contain"
                             onError={(e) => { e.target.style.display = 'none'; }}
@@ -1368,7 +1294,7 @@ const Reports = () => {
                       </div>
                     ) : activeCompany.logoUrl ? (
                       <img 
-                        src={activeCompany.logoUrl.startsWith('http') || activeCompany.logoUrl.startsWith('data:') ? activeCompany.logoUrl : `http://localhost:5000${activeCompany.logoUrl}`} 
+                        src={resolveAssetUrl(activeCompany.logoUrl)} 
                         alt="Brand Logo" 
                         className="h-20 object-contain"
                         onError={(e) => { e.target.style.display = 'none'; }}
@@ -1441,7 +1367,7 @@ const Reports = () => {
                 <div className="pt-3 border-t border-slate-200 text-[10px] text-black">
                   <p className="text-slate-500 font-medium select-none">Grand Total (in words):</p>
                   <p className="font-bold text-black mt-0.5">
-                    {priceToWords(selectedPurchaseEntry.grandTotal || selectedPurchaseEntry.totalAmount || 0, activeCompany.currency)}
+                    {selectedPurchaseEntry.amountInWords || ''}
                   </p>
                 </div>
 
@@ -1516,7 +1442,7 @@ const Reports = () => {
               </div>
               <div className="flex items-center gap-3">
                 <a
-                  href={docUrl.startsWith('data:') || docUrl.startsWith('http') ? docUrl : `http://localhost:5000${docUrl.startsWith('/') ? '' : '/'}${docUrl}`}
+                  href={resolveAssetUrl(docUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   download="attachment"
@@ -1536,13 +1462,13 @@ const Reports = () => {
             <div className="flex-1 bg-slate-100 rounded-2xl overflow-hidden border border-slate-200 flex items-center justify-center relative">
               {docUrl.toLowerCase().startsWith('data:application/pdf') || docUrl.toLowerCase().endsWith('.pdf') ? (
                 <iframe
-                  src={docUrl.startsWith('data:') || docUrl.startsWith('http') ? docUrl : `http://localhost:5000${docUrl.startsWith('/') ? '' : '/'}${docUrl}`}
+                  src={resolveAssetUrl(docUrl)}
                   className="w-full h-full border-0"
                   title="Supporting Document Preview"
                 />
               ) : (
                 <img
-                  src={docUrl.startsWith('data:') || docUrl.startsWith('http') ? docUrl : `http://localhost:5000${docUrl.startsWith('/') ? '' : '/'}${docUrl}`}
+                  src={resolveAssetUrl(docUrl)}
                   alt="Supporting Document Preview"
                   className="max-w-full max-h-full object-contain"
                 />

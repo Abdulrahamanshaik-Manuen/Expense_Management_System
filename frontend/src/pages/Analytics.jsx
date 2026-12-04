@@ -10,7 +10,6 @@ import {
   Plus,
   MoreVertical,
   ArrowRight,
-  Info,
   ShieldCheck,
   ChevronRight,
   Home,
@@ -45,27 +44,52 @@ const Analytics = () => {
   const [txFilter, setTxFilter] = useState('All'); // All | Inflow | Outflow
   const [searchTerm, setSearchTerm] = useState('');
   
-  // Data lists
-  const [rawExpenses, setRawExpenses] = useState([]);
-  const [rawInvoices, setRawInvoices] = useState([]);
-  const [rawPurchases, setRawPurchases] = useState([]);
+  const [companyId, setCompanyId] = useState(() => localStorage.getItem('selectedCompanyId') || '');
   const [companyProfiles, setCompanyProfiles] = useState([]);
+  const [stats, setStats] = useState({
+    inflow: 0,
+    outflow: 0,
+    totalFlow: 0,
+    netCashFlow: 0,
+    closingBalance: 0,
+    openingBalance: 0,
+    inflowGrowth: 0,
+    outflowGrowth: 0,
+    netGrowth: 0,
+  });
+  const [dateRangeLabel, setDateRangeLabel] = useState('All Time Consolidated Record');
+  const [cashFlowTimeline, setCashFlowTimeline] = useState([]);
+  const [donutData, setDonutData] = useState([]);
+  const [topCategories, setTopCategories] = useState([]);
+  const [consolidatedTransactions, setConsolidatedTransactions] = useState([]);
+
+  useEffect(() => {
+    const handleCompanyChange = () => {
+      setCompanyId(localStorage.getItem('selectedCompanyId') || '');
+    };
+    window.addEventListener('company-changed', handleCompanyChange);
+    return () => window.removeEventListener('company-changed', handleCompanyChange);
+  }, []);
+
+  useEffect(() => {
+    API.get('/settings')
+      .then((res) => setCompanyProfiles(res.data || []))
+      .catch((error) => console.error('Error fetching company profiles:', error));
+  }, []);
 
   useEffect(() => {
     const fetchAnalyticsData = async () => {
       try {
         setLoading(true);
-        const [expensesRes, invoicesRes, purchasesRes, settingsRes] = await Promise.all([
-          API.get('/expenses'),
-          API.get('/invoices'),
-          API.get('/purchase-entries'),
-          API.get('/settings'),
-        ]);
-
-        setRawExpenses(expensesRes.data || []);
-        setRawInvoices(invoicesRes.data || []);
-        setRawPurchases(purchasesRes.data || []);
-        setCompanyProfiles(settingsRes.data || []);
+        const res = await API.get('/accounting/analytics', {
+          params: { companyId, timePeriod, txFilter, searchTerm },
+        });
+        setStats(res.data.stats || {});
+        setDateRangeLabel(res.data.dateRangeLabel || 'All Time Consolidated Record');
+        setCashFlowTimeline(res.data.cashFlowTimeline || []);
+        setDonutData(res.data.donutData || []);
+        setTopCategories(res.data.topCategories || []);
+        setConsolidatedTransactions(res.data.consolidatedTransactions || []);
       } catch (error) {
         console.error('Error fetching analytics details:', error);
       } finally {
@@ -73,411 +97,11 @@ const Analytics = () => {
       }
     };
     fetchAnalyticsData();
-  }, []);
+  }, [companyId, timePeriod, txFilter, searchTerm]);
 
-  const activeCompanyId = localStorage.getItem('selectedCompanyId');
-  const activeCompany = companyProfiles.find(p => p._id === activeCompanyId) || companyProfiles[0];
+  const activeCompany = companyProfiles.find(p => p._id === companyId) || companyProfiles[0];
   const activeCurrency = activeCompany?.currency || 'INR';
   const currencySymbol = '';
-
-  const filteredRawInvoices = React.useMemo(() => {
-    return rawInvoices.filter(inv => !activeCompanyId || (inv.companyId?._id || inv.companyId) === activeCompanyId);
-  }, [rawInvoices, activeCompanyId]);
-
-  const filteredRawExpenses = React.useMemo(() => {
-    return rawExpenses.filter(exp => !activeCompanyId || (exp.companyId?._id || exp.companyId) === activeCompanyId);
-  }, [rawExpenses, activeCompanyId]);
-
-  const filteredRawPurchases = React.useMemo(() => {
-    return rawPurchases.filter(pr => !activeCompanyId || (pr.companyId?._id || pr.companyId) === activeCompanyId);
-  }, [rawPurchases, activeCompanyId]);
-
-  // Helper: check if date is within selected time period
-  const checkDateInPeriod = (dateValue, period) => {
-    if (!dateValue) return false;
-    const dateObj = new Date(dateValue);
-    const now = new Date();
-    
-    if (period === 'This Month') {
-      return dateObj.getMonth() === now.getMonth() && dateObj.getFullYear() === now.getFullYear();
-    }
-    if (period === 'Last 30 Days') {
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(now.getDate() - 30);
-      return dateObj >= thirtyDaysAgo && dateObj <= now;
-    }
-    if (period === 'This Quarter') {
-      const quarterStartMonth = Math.floor(now.getMonth() / 3) * 3;
-      const quarterStart = new Date(now.getFullYear(), quarterStartMonth, 1);
-      return dateObj >= quarterStart && dateObj <= now;
-    }
-    if (period === 'This Year') {
-      return dateObj.getFullYear() === now.getFullYear();
-    }
-    return true; // 'All Time'
-  };
-
-  // Helper: check if date is within a specific past period for MoM trend
-  const checkDateInPreviousPeriod = (dateValue, period) => {
-    if (!dateValue) return false;
-    const dateObj = new Date(dateValue);
-    const now = new Date();
-
-    if (period === 'This Month') {
-      const prevMonth = now.getMonth() === 0 ? 11 : now.getMonth() - 1;
-      const prevYear = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
-      return dateObj.getMonth() === prevMonth && dateObj.getFullYear() === prevYear;
-    }
-    if (period === 'Last 30 Days') {
-      const sixtyDaysAgo = new Date();
-      sixtyDaysAgo.setDate(now.getDate() - 60);
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(now.getDate() - 30);
-      return dateObj >= sixtyDaysAgo && dateObj < thirtyDaysAgo;
-    }
-    if (period === 'This Quarter') {
-      const currentQStart = Math.floor(now.getMonth() / 3) * 3;
-      const prevQStartMonth = currentQStart - 3 < 0 ? 9 : currentQStart - 3;
-      const prevQYear = currentQStart - 3 < 0 ? now.getFullYear() - 1 : now.getFullYear();
-      const prevQStart = new Date(prevQYear, prevQStartMonth, 1);
-      const prevQEnd = new Date(prevQYear, prevQStartMonth + 3, 0);
-      return dateObj >= prevQStart && dateObj <= prevQEnd;
-    }
-    if (period === 'This Year') {
-      return dateObj.getFullYear() === now.getFullYear() - 1;
-    }
-    return false;
-  };
-
-  // Compute dynamic stats based on period
-  const stats = React.useMemo(() => {
-    let currentInflow = 0;
-    let currentOutflow = 0;
-    
-    // Previous periods for MoM / period comparison
-    let prevInflow = 0;
-    let prevOutflow = 0;
-
-    // 1. Calculate sales (inflow)
-    filteredRawInvoices.forEach(inv => {
-      const date = inv.invoiceDate || inv.createdAt;
-      const amount = inv.totalAmount || 0;
-      if (checkDateInPeriod(date, timePeriod)) {
-        currentInflow += amount;
-      } else if (checkDateInPreviousPeriod(date, timePeriod)) {
-        prevInflow += amount;
-      }
-    });
-
-    // 2. Calculate expenses & purchases (outflow)
-    filteredRawExpenses.forEach(exp => {
-      const date = exp.date || exp.createdAt;
-      const amount = exp.amount || 0;
-      if (checkDateInPeriod(date, timePeriod)) {
-        currentOutflow += amount;
-      } else if (checkDateInPreviousPeriod(date, timePeriod)) {
-        prevOutflow += amount;
-      }
-    });
-
-    filteredRawPurchases.forEach(pr => {
-      const date = pr.purchaseDate || pr.createdAt;
-      const amount = pr.grandTotal || pr.totalAmount || 0;
-      if (checkDateInPeriod(date, timePeriod)) {
-        currentOutflow += amount;
-      } else if (checkDateInPreviousPeriod(date, timePeriod)) {
-        prevOutflow += amount;
-      }
-    });
-
-    const netCashFlow = currentInflow - currentOutflow;
-    const prevNetCashFlow = prevInflow - prevOutflow;
-
-    // Growth rates
-    const calcGrowth = (curr, prev) => {
-      if (prev === 0) return curr > 0 ? 100 : 0;
-      return Number(((curr - prev) / prev * 100).toFixed(1));
-    };
-
-    const inflowGrowth = calcGrowth(currentInflow, prevInflow);
-    const outflowGrowth = calcGrowth(currentOutflow, prevOutflow);
-    const netGrowth = calcGrowth(netCashFlow, prevNetCashFlow);
-
-    // Initial base balance baseline (cumulative + 15,00,000 starting cash)
-    const baseClosingBalance = 1500000;
-    const closingBalance = baseClosingBalance + currentInflow - currentOutflow;
-
-    return {
-      inflow: currentInflow,
-      outflow: currentOutflow,
-      netCashFlow,
-      closingBalance,
-      openingBalance: baseClosingBalance,
-      inflowGrowth,
-      outflowGrowth,
-      netGrowth
-    };
-  }, [filteredRawInvoices, filteredRawExpenses, filteredRawPurchases, timePeriod]);
-
-  // Bi-directional cash flow chart data
-  const cashFlowTimeline = React.useMemo(() => {
-    const now = new Date();
-    
-    // Daily view for "This Month" or "Last 30 Days"
-    if (timePeriod === 'This Month' || timePeriod === 'Last 30 Days') {
-      const daysCount = timePeriod === 'This Month' ? new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() : 30;
-      const dataset = [];
-      
-      for (let i = daysCount - 1; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-        if (timePeriod === 'This Month' && d.getMonth() !== now.getMonth()) continue;
-
-        const dateStr = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
-        dataset.push({
-          label: dateStr,
-          dateObj: new Date(d.getFullYear(), d.getMonth(), d.getDate()),
-          Inflow: 0,
-          Outflow: 0,
-          Net: 0
-        });
-      }
-
-      filteredRawInvoices.forEach(inv => {
-        const date = new Date(inv.invoiceDate || inv.createdAt);
-        const match = dataset.find(pt => 
-          pt.dateObj.getDate() === date.getDate() && 
-          pt.dateObj.getMonth() === date.getMonth() && 
-          pt.dateObj.getFullYear() === date.getFullYear()
-        );
-        if (match) {
-          match.Inflow += inv.totalAmount || 0;
-        }
-      });
-
-      filteredRawExpenses.forEach(exp => {
-        const date = new Date(exp.date || exp.createdAt);
-        const match = dataset.find(pt => 
-          pt.dateObj.getDate() === date.getDate() && 
-          pt.dateObj.getMonth() === date.getMonth() && 
-          pt.dateObj.getFullYear() === date.getFullYear()
-        );
-        if (match) {
-          match.Outflow -= exp.amount || 0; // negative value for bi-directional display
-        }
-      });
-
-      filteredRawPurchases.forEach(pr => {
-        const date = new Date(pr.purchaseDate || pr.createdAt);
-        const match = dataset.find(pt => 
-          pt.dateObj.getDate() === date.getDate() && 
-          pt.dateObj.getMonth() === date.getMonth() && 
-          pt.dateObj.getFullYear() === date.getFullYear()
-        );
-        if (match) {
-          match.Outflow -= pr.grandTotal || pr.totalAmount || 0; // negative
-        }
-      });
-
-      return dataset.map(item => ({
-        name: item.label,
-        Inflow: item.Inflow,
-        Outflow: item.Outflow,
-        'Net Cash Flow': item.Inflow + item.Outflow
-      }));
-    }
-
-    // Monthly view for longer periods (Quarter, Year, All Time)
-    // Find oldest transaction date to dynamically size the dataset range
-    let oldestDate = new Date(now.getFullYear(), now.getMonth() - 11, 1); // default to last 12 months
-    
-    const allDates = [
-      ...filteredRawInvoices.map(inv => new Date(inv.invoiceDate || inv.createdAt)),
-      ...filteredRawExpenses.map(exp => new Date(exp.date || exp.createdAt)),
-      ...filteredRawPurchases.map(pr => new Date(pr.purchaseDate || pr.createdAt))
-    ].filter(d => !isNaN(d.getTime()));
-
-    if (allDates.length > 0) {
-      const minDate = new Date(Math.min(...allDates));
-      // Clamp oldestDate to minDate (set day to 1)
-      oldestDate = new Date(minDate.getFullYear(), minDate.getMonth(), 1);
-    }
-
-    // Generate monthly buckets from oldestDate to now
-    const dataset = [];
-    let current = new Date(oldestDate);
-    
-    // Safety check to prevent infinite loop
-    let timelineCount = 0;
-    while (current <= now && timelineCount < 120) {
-      dataset.push({
-        monthName: current.toLocaleString('default', { month: 'short' }),
-        year: current.getFullYear(),
-        monthIndex: current.getMonth(),
-        Inflow: 0,
-        Outflow: 0
-      });
-      current.setMonth(current.getMonth() + 1);
-      timelineCount++;
-    }
-
-    filteredRawInvoices.forEach(inv => {
-      const d = new Date(inv.invoiceDate || inv.createdAt);
-      const match = dataset.find(pt => pt.monthIndex === d.getMonth() && pt.year === d.getFullYear());
-      if (match) match.Inflow += inv.totalAmount || 0;
-    });
-
-    filteredRawExpenses.forEach(exp => {
-      const d = new Date(exp.date || exp.createdAt);
-      const match = dataset.find(pt => pt.monthIndex === d.getMonth() && pt.year === d.getFullYear());
-      if (match) match.Outflow -= exp.amount || 0;
-    });
-
-    filteredRawPurchases.forEach(pr => {
-      const d = new Date(pr.purchaseDate || pr.createdAt);
-      const match = dataset.find(pt => pt.monthIndex === d.getMonth() && pt.year === d.getFullYear());
-      if (match) match.Outflow -= pr.grandTotal || pr.totalAmount || 0;
-    });
-
-    return dataset.map(item => ({
-      name: `${item.monthName} ${item.year.toString().slice(-2)}`,
-      Inflow: item.Inflow,
-      Outflow: item.Outflow,
-      'Net Cash Flow': item.Inflow + item.Outflow
-    }));
-  }, [filteredRawInvoices, filteredRawExpenses, filteredRawPurchases, timePeriod]);
-
-  // Donut chart data
-  const donutData = React.useMemo(() => {
-    const total = stats.inflow + stats.outflow;
-    if (total === 0) {
-      return [
-        { name: 'Inflow', value: 50, color: '#10b981' },
-        { name: 'Outflow', value: 50, color: '#ef4444' }
-      ];
-    }
-    return [
-      { name: 'Inflow', value: stats.inflow, color: '#10b981', pct: (stats.inflow / total * 100).toFixed(1) },
-      { name: 'Outflow', value: stats.outflow, color: '#ef4444', pct: (stats.outflow / total * 100).toFixed(1) }
-    ];
-  }, [stats]);
-
-  // Top Outflow Categories
-  const topCategories = React.useMemo(() => {
-    const categoriesMap = {};
-    
-    // Group raw business expenses
-    filteredRawExpenses.forEach(exp => {
-      const date = exp.date || exp.createdAt;
-      if (checkDateInPeriod(date, timePeriod)) {
-        const catName = exp.category?.name || 'Operations';
-        categoriesMap[catName] = (categoriesMap[catName] || 0) + exp.amount;
-      }
-    });
-
-    // Group purchases into dynamic 'Procurements' category
-    filteredRawPurchases.forEach(pr => {
-      const date = pr.purchaseDate || pr.createdAt;
-      if (checkDateInPeriod(date, timePeriod)) {
-        const amount = pr.grandTotal || pr.totalAmount || 0;
-        categoriesMap['Procurements'] = (categoriesMap['Procurements'] || 0) + amount;
-      }
-    });
-
-    const list = Object.keys(categoriesMap).map(name => ({
-      name,
-      amount: categoriesMap[name]
-    }));
-
-    list.sort((a, b) => b.amount - a.amount);
-    
-    const totalOut = stats.outflow || 1;
-    return list.map(item => ({
-      ...item,
-      pct: Number((item.amount / totalOut * 100).toFixed(1))
-    })).slice(0, 5);
-  }, [filteredRawExpenses, filteredRawPurchases, stats.outflow, timePeriod]);
-
-  // Consolidated audit ledger log (Recent transactions)
-  const consolidatedTransactions = React.useMemo(() => {
-    const feed = [
-      ...filteredRawInvoices.map(inv => ({
-        id: inv._id,
-        type: 'Inflow',
-        category: 'Sales Revenue',
-        description: `Invoice #${inv.invoiceNumber}`,
-        account: inv.companyId?.companyName || 'MANUEN INFOTECH',
-        amount: inv.totalAmount || 0,
-        date: new Date(inv.invoiceDate || inv.createdAt),
-        method: 'Bank Transfer',
-        status: inv.paymentStatus || 'Pending'
-      })),
-      ...filteredRawExpenses.map(exp => ({
-        id: exp._id,
-        type: 'Outflow',
-        category: exp.category?.name || 'Office Supplies',
-        description: exp.title,
-        account: exp.paymentMethod === 'UPI' ? 'ICICI Bank' : 'HDFC Bank',
-        amount: exp.amount || 0,
-        date: new Date(exp.date || exp.createdAt),
-        method: exp.paymentMethod || 'UPI',
-        status: exp.paymentStatus || 'Paid'
-      })),
-      ...filteredRawPurchases.map(pr => ({
-        id: pr._id,
-        type: 'Outflow',
-        category: 'Procurements',
-        description: pr.purchaseVoucherNumber || `Purchase Entry`,
-        account: 'HDFC Bank',
-        amount: pr.grandTotal || pr.totalAmount || 0,
-        date: new Date(pr.purchaseDate || pr.createdAt),
-        method: pr.paymentMode || 'NEFT',
-        status: pr.paymentStatus || 'Pending'
-      }))
-    ];
-
-    feed.sort((a, b) => b.date - a.date);
-
-    return feed.filter(tx => {
-      // 1. Type filter
-      if (txFilter === 'Inflow' && tx.type !== 'Inflow') return false;
-      if (txFilter === 'Outflow' && tx.type !== 'Outflow') return false;
-
-      // 2. Search term filter
-      if (searchTerm) {
-        const query = searchTerm.toLowerCase();
-        return (
-          tx.description.toLowerCase().includes(query) ||
-          tx.category.toLowerCase().includes(query) ||
-          tx.account.toLowerCase().includes(query)
-        );
-      }
-      return true;
-    });
-  }, [filteredRawInvoices, filteredRawExpenses, filteredRawPurchases, txFilter, searchTerm]);
-
-  // Date range formatted label for header
-  const dateRangeLabel = React.useMemo(() => {
-    const now = new Date();
-    if (timePeriod === 'This Month') {
-      const start = new Date(now.getFullYear(), now.getMonth(), 1);
-      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-      return `${start.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} — ${end.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}`;
-    }
-    if (timePeriod === 'Last 30 Days') {
-      const start = new Date();
-      start.setDate(now.getDate() - 30);
-      return `${start.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} — ${now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}`;
-    }
-    if (timePeriod === 'This Quarter') {
-      const qStartMonth = Math.floor(now.getMonth() / 3) * 3;
-      const start = new Date(now.getFullYear(), qStartMonth, 1);
-      return `${start.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} — ${now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}`;
-    }
-    if (timePeriod === 'This Year') {
-      return `01 Jan ${now.getFullYear()} — 31 Dec ${now.getFullYear()}`;
-    }
-    return 'All Time Consolidated Record';
-  }, [timePeriod]);
 
   // Category Icon Resolver
   const renderCategoryIcon = (name) => {
@@ -494,11 +118,7 @@ const Analytics = () => {
       {/* ── TOP HEADER SECTION ─────────────────────────────────── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-8 border-b border-slate-200/80 pb-6">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 bg-blue-600 rounded-full animate-pulse"></span>
-            <span className="text-[10px] font-bold text-blue-600 uppercase tracking-widest">Financial Intelligence</span>
-          </div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight mt-1">Inflow & Outflow</h1>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Inflow & Outflow</h1>
           <p className="text-xs text-slate-500 mt-1">Track your money flow and financial health</p>
         </div>
 
@@ -541,7 +161,6 @@ const Analytics = () => {
         <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6 relative hover:border-blue-500/20 hover:shadow-md transition-all duration-300">
           <div className="flex items-center justify-between mb-4">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Inflow</span>
-            <button className="text-slate-350 hover:text-slate-500"><Info size={14} /></button>
           </div>
           <h2 className="text-2xl font-black text-slate-900 tracking-tight font-sans">
             {loading ? (
@@ -565,7 +184,6 @@ const Analytics = () => {
         <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6 relative hover:border-rose-500/20 hover:shadow-md transition-all duration-300">
           <div className="flex items-center justify-between mb-4">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Outflow</span>
-            <button className="text-slate-350 hover:text-slate-500"><Info size={14} /></button>
           </div>
           <h2 className="text-2xl font-black text-slate-900 tracking-tight font-sans">
             {loading ? (
@@ -589,7 +207,6 @@ const Analytics = () => {
         <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6 relative hover:border-indigo-500/20 hover:shadow-md transition-all duration-300">
           <div className="flex items-center justify-between mb-4">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Net Cash Flow</span>
-            <button className="text-slate-350 hover:text-slate-500"><Info size={14} /></button>
           </div>
           <h2 className={`text-2xl font-black tracking-tight font-sans ${stats.netCashFlow >= 0 ? 'text-blue-600' : 'text-rose-655'}`}>
             {loading ? (
@@ -613,7 +230,6 @@ const Analytics = () => {
         <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6 relative hover:border-teal-500/20 hover:shadow-md transition-all duration-300">
           <div className="flex items-center justify-between mb-4">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Closing Balance</span>
-            <button className="text-slate-350 hover:text-slate-500"><Info size={14} /></button>
           </div>
           <h2 className="text-2xl font-black text-slate-900 tracking-tight font-sans">
             {loading ? (
@@ -721,30 +337,36 @@ const Analytics = () => {
             <h3 className="font-extrabold text-sm text-slate-900 mb-3">Inflow vs Outflow</h3>
             
             <div className="h-36 relative flex items-center justify-center">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={donutData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={45}
-                    outerRadius={58}
-                    paddingAngle={3}
-                    dataKey="value"
-                  >
-                    {donutData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value) => `${currencySymbol}${value.toLocaleString()}`} />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="absolute flex flex-col items-center justify-center">
-                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Total</span>
-                <span className="text-xs font-black text-slate-800">
-                  {currencySymbol}{(stats.inflow + stats.outflow).toLocaleString()}
-                </span>
-              </div>
+              {donutData.length > 0 ? (
+                <>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={donutData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={45}
+                        outerRadius={58}
+                        paddingAngle={3}
+                        dataKey="value"
+                      >
+                        {donutData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(value) => `${currencySymbol}${value.toLocaleString()}`} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="absolute flex flex-col items-center justify-center">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Total</span>
+                    <span className="text-xs font-black text-slate-800">
+                      {currencySymbol}{(stats.totalFlow || 0).toLocaleString()}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <span className="text-xs font-semibold text-slate-400">No cash flow data for this period</span>
+              )}
             </div>
 
             <div className="flex justify-around items-center text-[10px] font-bold text-slate-500 mt-2 border-t border-slate-50 pt-3">

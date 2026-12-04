@@ -8,7 +8,6 @@ import {
   FileText,
   Layers,
   Users,
-  ShieldCheck,
   LogOut,
   BarChart3,
   Building,
@@ -17,7 +16,7 @@ import {
 
 const Sidebar = ({ isOpen, onClose }) => {
   const userString = localStorage.getItem('user');
-  const user = userString ? JSON.parse(userString) : { name: 'Universal User', role: 'admin' };
+  const user = userString ? JSON.parse(userString) : null;
 
   const navItems = [
     { name: 'Home', path: '/', icon: <LayoutDashboard size={20} /> },
@@ -31,7 +30,6 @@ const Sidebar = ({ isOpen, onClose }) => {
   if (user?.role === 'admin') {
     navItems.push({ name: 'Analytics', path: '/analytics', icon: <BarChart3 size={20} /> });
     navItems.push({ name: 'Company', path: '/company', icon: <Building size={20} /> });
-    navItems.push({ name: 'Settings', path: '/settings', icon: <ShieldCheck size={20} /> });
   }
 
   const handleLogout = () => {
@@ -48,9 +46,6 @@ const Sidebar = ({ isOpen, onClose }) => {
       {/* Brand Logo & Mobile Close Button */}
       <div className="p-5 sm:p-6 border-b border-slate-900 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 bg-gradient-to-tr from-blue-600 to-indigo-500 rounded-xl flex items-center justify-center font-bold text-white shadow-lg shadow-blue-500/30 animate-pulse shrink-0">
-            E
-          </div>
           <div>
             <h1 className="font-extrabold text-base sm:text-lg leading-none tracking-tight text-white">Expense</h1>
             <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400">

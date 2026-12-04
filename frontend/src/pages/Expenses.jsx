@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import API from '../services/api';
+import API, { resolveAssetUrl } from '../services/api';
 import {
   Plus,
   Trash,
@@ -15,29 +15,6 @@ import {
   Edit,
   Loader2
 } from 'lucide-react';
-
-/** Indian/Western Currency Number-to-Words */
-function priceToWords(price, currency = 'INR') {
-  const unitName = 'Rupees';
-
-  const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ',
-    'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ',
-    'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
-  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-  let num = Math.floor(price);
-  if (num === 0) return `Zero ${unitName} only`;
-
-  if ((num = num.toString()).length > 9) return 'Overflow';
-  const n = ('000000000' + num).substr(-9).match(/^(\d{2})(\d{2})(\d{2})(\d{1})(\d{2})$/);
-  if (!n) return '';
-  let str = '';
-  str += (Number(n[1]) !== 0) ? (a[Number(n[1])] || b[n[1][0]] + ' ' + a[n[1][1]]) + 'Crore ' : '';
-  str += (Number(n[2]) !== 0) ? (a[Number(n[2])] || b[n[2][0]] + ' ' + a[n[2][1]]) + 'Lakh ' : '';
-  str += (Number(n[3]) !== 0) ? (a[Number(n[3])] || b[n[3][0]] + ' ' + a[n[3][1]]) + 'Thousand ' : '';
-  str += (Number(n[4]) !== 0) ? (a[Number(n[4])] || b[n[4][0]] + ' ' + a[n[4][1]]) + 'Hundred ' : '';
-  str += (Number(n[5]) !== 0) ? ((str !== '') ? 'and ' : '') + (a[Number(n[5])] || b[n[5][0]] + ' ' + a[n[5][1]]) + unitName + ' ' : unitName + ' ';
-  return str.trim() + ' only';
-}
 
 const Expenses = () => {
   const fileInputRef = useRef(null);
@@ -851,7 +828,7 @@ const Expenses = () => {
               </div>
               <div className="flex items-center gap-3">
                 <a
-                  href={docUrl.startsWith('data:') || docUrl.startsWith('http') ? docUrl : `http://localhost:5000${docUrl}`}
+                  href={resolveAssetUrl(docUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   download="receipt"
@@ -871,13 +848,13 @@ const Expenses = () => {
             <div className="flex-1 bg-slate-100 rounded-2xl overflow-hidden border border-slate-200 flex items-center justify-center relative">
               {docUrl.toLowerCase().startsWith('data:application/pdf') || docUrl.toLowerCase().endsWith('.pdf') ? (
                 <iframe
-                  src={docUrl.startsWith('data:') || docUrl.startsWith('http') ? docUrl : `http://localhost:5000${docUrl}`}
+                  src={resolveAssetUrl(docUrl)}
                   className="w-full h-full border-0"
                   title="Document Preview"
                 />
               ) : (
                 <img
-                  src={docUrl.startsWith('data:') || docUrl.startsWith('http') ? docUrl : `http://localhost:5000${docUrl}`}
+                  src={resolveAssetUrl(docUrl)}
                   alt="Document Preview"
                   className="max-w-full max-h-full object-contain"
                 />
@@ -930,14 +907,14 @@ const Expenses = () => {
                     {activeCompany.logoSquareUrl ? (
                       <div className="flex items-center gap-3">
                         <img 
-                          src={activeCompany.logoSquareUrl.startsWith('data:') || activeCompany.logoSquareUrl.startsWith('http') ? activeCompany.logoSquareUrl : `http://localhost:5000${activeCompany.logoSquareUrl}`} 
+                          src={resolveAssetUrl(activeCompany.logoSquareUrl)} 
                           alt="Company Logo" 
                           className="w-20 h-20 object-contain" 
                           onError={(e) => { e.target.style.display = 'none'; }}
                         />
                         {activeCompany.logoUrl ? (
                           <img 
-                            src={activeCompany.logoUrl.startsWith('data:') || activeCompany.logoUrl.startsWith('http') ? activeCompany.logoUrl : `http://localhost:5000${activeCompany.logoUrl}`} 
+                            src={resolveAssetUrl(activeCompany.logoUrl)} 
                             alt="Brand Logo" 
                             className="h-20 object-contain" 
                             onError={(e) => { e.target.style.display = 'none'; }}
@@ -956,7 +933,7 @@ const Expenses = () => {
                       </div>
                     ) : activeCompany.logoUrl ? (
                       <img 
-                        src={activeCompany.logoUrl.startsWith('data:') || activeCompany.logoUrl.startsWith('http') ? activeCompany.logoUrl : `http://localhost:5000${activeCompany.logoUrl}`} 
+                        src={resolveAssetUrl(activeCompany.logoUrl)} 
                         alt="Brand Logo" 
                         className="h-20 object-contain" 
                         onError={(e) => { e.target.style.display = 'none'; }}
@@ -964,7 +941,7 @@ const Expenses = () => {
                     ) : (
                       <div className="flex items-center gap-3">
                         <div className="relative w-8 h-8 bg-[#002e6e] flex items-center justify-center font-black text-white text-xs select-none">
-                          {(activeCompany.companyName || 'M')[0]}
+                          {(activeCompany.companyName || 'C')[0]}
                         </div>
                         <div>
                           <h2 className="text-sm font-black text-[#002e6e] uppercase tracking-tight">
@@ -1036,7 +1013,7 @@ const Expenses = () => {
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6 text-[9.5px] text-black pt-4 border-t border-slate-300">
                   <div className="md:col-span-7 space-y-1">
                     <p className="text-slate-500 font-semibold uppercase select-none">Total Amount (in {activeCurrency} spelling conversion):</p>
-                    <p className="font-extrabold text-black pr-2">{priceToWords(selectedExpense.amount, activeCurrency)}</p>
+                    <p className="font-extrabold text-black pr-2">{selectedExpense.amountInWords || ''}</p>
                   </div>
 
                   <div className="md:col-span-5 flex flex-col justify-end space-y-0.5 pl-4 border-l border-slate-200">
@@ -1057,13 +1034,13 @@ const Expenses = () => {
                   <div className="bg-slate-100 rounded-2xl overflow-hidden border border-slate-200 h-96 flex items-center justify-center relative">
                     {selectedExpense.receiptUrl.toLowerCase().startsWith('data:application/pdf') || selectedExpense.receiptUrl.toLowerCase().endsWith('.pdf') ? (
                       <iframe
-                        src={selectedExpense.receiptUrl.startsWith('data:') || selectedExpense.receiptUrl.startsWith('http') ? selectedExpense.receiptUrl : `http://localhost:5000${selectedExpense.receiptUrl}`}
+                        src={resolveAssetUrl(selectedExpense.receiptUrl)}
                         className="w-full h-full border-0"
                         title="Receipt Preview"
                       />
                     ) : (
                       <img
-                        src={selectedExpense.receiptUrl.startsWith('data:') || selectedExpense.receiptUrl.startsWith('http') ? selectedExpense.receiptUrl : `http://localhost:5000${selectedExpense.receiptUrl}`}
+                        src={resolveAssetUrl(selectedExpense.receiptUrl)}
                         alt="Receipt Preview"
                         className="max-w-full max-h-full object-contain p-2"
                       />

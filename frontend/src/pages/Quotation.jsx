@@ -24,346 +24,6 @@ import {
   Trash2
 } from 'lucide-react';
 
-const INITIAL_QUOTATIONS = [
-  {
-    id: 'Q-2024-0056',
-    vendor: 'Tech Solutions Pvt. Ltd.',
-    clientName: 'Amit Verma',
-    clientPhone: '+91-987-654-3210',
-    clientEmail: 'amit.verma@techsolutions.com',
-    clientAddress: '404, Tech Park, Phase-1, Guntur-522002',
-    date: '2024-05-20',
-    validUntil: '2024-05-30',
-    items: [
-      { service: 'Web Application Development & SEO setup', quantity: 1, rate: 30000 },
-      { service: 'Cloud Server Configuration & Deployment', quantity: 1, rate: 15000 }
-    ],
-    amount: 45000,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0055',
-    vendor: 'Creative Minds',
-    clientName: 'Sanjay Kumar',
-    clientPhone: '+91-987-001-2345',
-    clientEmail: 'sanjay@creativeminds.in',
-    clientAddress: 'Vaarahi Enclave, 2nd Floor, Brodipet, Guntur-2',
-    date: '2024-05-18',
-    validUntil: '2024-05-28',
-    items: [
-      { service: 'Brand Logo Design & Corporate Identity', quantity: 1, rate: 12500 },
-      { service: 'Responsive landing Page Design', quantity: 1, rate: 10000 }
-    ],
-    amount: 22500,
-    status: 'Pending'
-  },
-  {
-    id: 'Q-2024-0054',
-    vendor: 'Office Needs Co.',
-    clientName: 'Priya Reddy',
-    clientPhone: '+91-988-555-1234',
-    clientEmail: 'priya@officeneeds.com',
-    clientAddress: '123, Business Park, 3rd Floor, MG Road, Guntur-522001',
-    date: '2024-05-16',
-    validUntil: '2024-05-26',
-    items: [
-      { service: 'Office Stationary Packs', quantity: 5, rate: 1550 },
-      { service: 'Ergonomic Executive Office Chairs', quantity: 2, rate: 2500 }
-    ],
-    amount: 12750,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0053',
-    vendor: 'Prime Suppliers',
-    clientName: 'Anil Gupta',
-    clientPhone: '+91-995-111-9999',
-    clientEmail: 'anil@primesuppliers.co.in',
-    clientAddress: 'Subhash Road, Kothapet, Guntur-522001',
-    date: '2024-05-15',
-    validUntil: '2024-05-25',
-    items: [
-      { service: 'Enterprise Dedicated Server Rack Hosting (1 Year)', quantity: 1, rate: 78900 }
-    ],
-    amount: 78900,
-    status: 'Accepted'
-  },
-  {
-    id: 'Q-2024-0052',
-    vendor: 'Global Traders',
-    clientName: 'Vikram Singh',
-    clientPhone: '+91-912-345-6789',
-    clientEmail: 'vikram.singh@globaltraders.com',
-    clientAddress: 'Plot 89, Port Road, Guntur-522015',
-    date: '2024-05-13',
-    validUntil: '2024-05-23',
-    items: [
-      { service: 'Logistics Distribution & Bulk Freight Shipping Services', quantity: 1, rate: 33600 }
-    ],
-    amount: 33600,
-    status: 'Rejected'
-  },
-  {
-    id: 'Q-2024-0051',
-    vendor: 'IT Hub Solutions',
-    clientName: 'Rajesh Naidu',
-    clientPhone: '+91-984-802-2334',
-    clientEmail: 'rajesh@ithubsolutions.net',
-    clientAddress: 'Ring Road Junction, Guntur-522006',
-    date: '2024-05-10',
-    validUntil: '2024-05-20',
-    items: [
-      { service: 'Managed Firewall & Network Router Configurations', quantity: 2, rate: 28000 }
-    ],
-    amount: 56000,
-    status: 'Accepted'
-  },
-  {
-    id: 'Q-2024-0050',
-    vendor: 'Stationery World',
-    clientName: 'Kalyan Chakravarthy',
-    clientPhone: '+91-900-333-8888',
-    clientEmail: 'kalyan@stationeryworld.co',
-    clientAddress: 'Bazar Street, Brodipet, Guntur-522002',
-    date: '2024-05-08',
-    validUntil: '2024-05-18',
-    items: [
-      { service: 'Premium Quality GSM 80 A4 Printer Paper Reams', quantity: 10, rate: 645 }
-    ],
-    amount: 6450,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0049',
-    vendor: 'Build Right Pvt. Ltd.',
-    clientName: 'Ramesh Babu',
-    clientPhone: '+91-944-012-3456',
-    clientEmail: 'ramesh@buildright.com',
-    clientAddress: 'Amaravathi Road, Gorantla, Guntur-522034',
-    date: '2024-05-06',
-    validUntil: '2024-05-16',
-    items: [
-      { service: 'Office Renovation & Modular Desk Cabin Partitions', quantity: 1, rate: 125000 }
-    ],
-    amount: 125000,
-    status: 'Pending'
-  },
-  {
-    id: 'Q-2024-0048',
-    vendor: 'Digital Point',
-    clientName: 'Suresh Kumar',
-    clientPhone: '+91-986-666-7777',
-    clientEmail: 'suresh@digitalpoint.in',
-    clientAddress: 'Beside HDFC Bank, Kothapet, Guntur-522001',
-    date: '2024-05-04',
-    validUntil: '2024-05-14',
-    items: [
-      { service: 'Targeted PPC Ads Leads Campaign Setup & Copywriting', quantity: 1, rate: 18700 }
-    ],
-    amount: 18700,
-    status: 'Accepted'
-  },
-  {
-    id: 'Q-2024-0047',
-    vendor: 'Green Energy Co.',
-    clientName: 'Nageswara Rao',
-    clientPhone: '+91-950-222-1111',
-    clientEmail: 'nageswararao@greenenergy.org',
-    clientAddress: 'Tenali Road, Guntur-522020',
-    date: '2024-05-02',
-    validUntil: '2024-05-12',
-    items: [
-      { service: 'Industrial Solar Plant Mechanical Design & Consulting', quantity: 1, rate: 64300 }
-    ],
-    amount: 64300,
-    status: 'Rejected'
-  },
-  
-  // Extra 14 entries to total 24 entries and match exact card values
-  {
-    id: 'Q-2024-0046',
-    vendor: 'Apex Industries',
-    clientName: 'J. Srinivas',
-    clientPhone: '+91-998-998-1122',
-    clientEmail: 'srinivas@apexind.com',
-    clientAddress: 'Auto Nagar Phase-3, Guntur-522007',
-    date: '2024-04-30',
-    validUntil: '2024-05-10',
-    items: [{ service: 'Fabricated Steel Structures Design Consult', quantity: 1, rate: 89000 }],
-    amount: 89000,
-    status: 'Accepted'
-  },
-  {
-    id: 'Q-2024-0045',
-    vendor: 'Orion Systems',
-    clientName: 'Venkat Rao',
-    clientPhone: '+91-987-123-0987',
-    clientEmail: 'venkat@orionsys.com',
-    clientAddress: 'L.B. Nagar, Guntur-522004',
-    date: '2024-04-28',
-    validUntil: '2024-05-08',
-    items: [{ service: 'IT Infrastructure Networking Audit Service', quantity: 1, rate: 15000 }],
-    amount: 15000,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0044',
-    vendor: 'Zenith Enterprises',
-    clientName: 'M. Krishna',
-    clientPhone: '+91-990-880-7700',
-    clientEmail: 'krishna@zenithent.in',
-    clientAddress: 'Arundelpet 4th Line, Guntur-522002',
-    date: '2024-04-25',
-    validUntil: '2024-05-05',
-    items: [{ service: 'Consultancy Service: ISO Audit Prep', quantity: 1, rate: 43000 }],
-    amount: 43000,
-    status: 'Pending'
-  },
-  {
-    id: 'Q-2024-0043',
-    vendor: 'Horizon Traders',
-    clientName: 'Satish Kumar',
-    clientPhone: '+91-917-771-2233',
-    clientEmail: 'satish@horizontraders.com',
-    clientAddress: 'Pattabhipuram Main Road, Guntur-522006',
-    date: '2024-04-22',
-    validUntil: '2024-05-02',
-    items: [{ service: 'Bulk Office Electronics Equipment supply', quantity: 1, rate: 67000 }],
-    amount: 67000,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0042',
-    vendor: 'Vertex Solutions',
-    clientName: 'Ch. Prasad',
-    clientPhone: '+91-944-123-5566',
-    clientEmail: 'prasad@vertexsol.co',
-    clientAddress: 'Syndicate Bank Colony, Guntur-522007',
-    date: '2024-04-20',
-    validUntil: '2024-04-30',
-    items: [{ service: 'CRM Custom Dashboard Software Modules', quantity: 1, rate: 31500 }],
-    amount: 31500,
-    status: 'Accepted'
-  },
-  {
-    id: 'Q-2024-0041',
-    vendor: 'Alpha & Omega Co.',
-    clientName: 'A. Subba Rao',
-    clientPhone: '+91-984-909-8877',
-    clientEmail: 'subbarao@alphaomega.com',
-    clientAddress: 'G.T. Road, Kothapet, Guntur-522001',
-    date: '2024-04-18',
-    validUntil: '2024-04-28',
-    items: [{ service: 'Business Accounting Integration & Support', quantity: 1, rate: 98000 }],
-    amount: 98000,
-    status: 'Accepted'
-  },
-  {
-    id: 'Q-2024-0040',
-    vendor: 'Matrix Corp',
-    clientName: 'Srinivas Reddy',
-    clientPhone: '+91-998-505-4321',
-    clientEmail: 'srinivas@matrixcorp.net',
-    clientAddress: 'Syama Prasad Nagar, Guntur-522006',
-    date: '2024-04-15',
-    validUntil: '2024-04-25',
-    items: [{ service: 'Database migration & cloud integration', quantity: 1, rate: 54200 }],
-    amount: 54200,
-    status: 'Pending'
-  },
-  {
-    id: 'Q-2024-0039',
-    vendor: 'Quantum Logistics',
-    clientName: 'Md. Ali',
-    clientPhone: '+91-901-020-3040',
-    clientEmail: 'ali@quantumlog.com',
-    clientAddress: 'Vidya Nagar 1st Lane, Guntur-522007',
-    date: '2024-04-12',
-    validUntil: '2024-04-22',
-    items: [{ service: 'Supply Chain Optimization Consultation Package', quantity: 1, rate: 120000 }],
-    amount: 120000,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0038',
-    vendor: 'Genesis Tech',
-    clientName: 'T. Harish',
-    clientPhone: '+91-995-995-1234',
-    clientEmail: 'harish@genesistech.org',
-    clientAddress: 'Koritepadu, Guntur-522007',
-    date: '2024-04-10',
-    validUntil: '2024-04-20',
-    items: [{ service: 'Software Quality Testing Services & Auditing', quantity: 1, rate: 25400 }],
-    amount: 25400,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0037',
-    vendor: 'Phoenix Co.',
-    clientName: 'D. Anil Kumar',
-    clientPhone: '+91-988-512-3450',
-    clientEmail: 'anil@phoenixco.com',
-    clientAddress: 'Lakshmipuram 5th line, Guntur-522007',
-    date: '2024-04-08',
-    validUntil: '2024-04-18',
-    items: [{ service: 'Brand PR & Digital Outreach Campaign (1 Month)', quantity: 1, rate: 75000 }],
-    amount: 75000,
-    status: 'Pending'
-  },
-  {
-    id: 'Q-2024-0036',
-    vendor: 'Delta Partners',
-    clientName: 'K. Srinivasa Rao',
-    clientPhone: '+91-944-044-8899',
-    clientEmail: 'ksrao@deltapartners.co',
-    clientAddress: 'Chandramouli Nagar, Guntur-522007',
-    date: '2024-04-05',
-    validUntil: '2024-04-15',
-    items: [{ service: 'Tax Audit Structuring Services', quantity: 1, rate: 19200 }],
-    amount: 19200,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0035',
-    vendor: 'Echo Dynamics',
-    clientName: 'G. Madhav',
-    clientPhone: '+91-984-888-9990',
-    clientEmail: 'madhav@echodynamics.com',
-    clientAddress: 'Nallapadu Road, Guntur-522005',
-    date: '2024-04-02',
-    validUntil: '2024-04-12',
-    items: [{ service: 'Dynamic Content Marketing Services', quantity: 1, rate: 38500 }],
-    amount: 38500,
-    status: 'Pending'
-  },
-  {
-    id: 'Q-2024-0034',
-    vendor: 'Sigma Solutions',
-    clientName: 'P. Venu Gopal',
-    clientPhone: '+91-996-333-2211',
-    clientEmail: 'venu@sigmasol.com',
-    clientAddress: 'Nagarjuna Nagar, Guntur-522510',
-    date: '2024-03-30',
-    validUntil: '2024-04-09',
-    items: [{ service: 'Corporate Cybersecurity Risk Audits', quantity: 1, rate: 51000 }],
-    amount: 51000,
-    status: 'Sent'
-  },
-  {
-    id: 'Q-2024-0033',
-    vendor: 'Infinity Web',
-    clientName: 'B. R. Naidu',
-    clientPhone: '+91-988-500-1122',
-    clientEmail: 'brnaidu@infinityweb.in',
-    clientAddress: 'Guntur Vary Road, Pedakakani, Guntur-522509',
-    date: '2024-03-28',
-    validUntil: '2024-04-07',
-    items: [{ service: 'E-commerce Custom Portal & Payments Setup', quantity: 1, rate: 92000 }],
-    amount: 92000,
-    status: 'Sent'
-  }
-];
-
 const Quotation = () => {
   // Active company state (for invoice template logo/header)
   const [activeCompany, setActiveCompany] = useState(null);
@@ -384,7 +44,7 @@ const Quotation = () => {
   }, []);
 
   // Master Quotations list
-  const [quotations, setQuotations] = useState(INITIAL_QUOTATIONS);
+  const [quotations, setQuotations] = useState([]);
 
   // Filter toolbar states
   const [searchQuery, setSearchQuery] = useState('');
@@ -461,9 +121,9 @@ const Quotation = () => {
     setIsEditing(false);
     setFormVendor('');
     setFormClientName('');
-    setFormClientPhone('+91-987-654-3210');
-    setFormClientEmail('client@example.com');
-    setFormClientAddress('123, Business Park, 3rd Floor MG Road, Guntur-522001');
+    setFormClientPhone('');
+    setFormClientEmail('');
+    setFormClientAddress('');
     setFormDate(new Date().toISOString().split('T')[0]);
     
     // Default valid until date is +10 days
@@ -497,7 +157,7 @@ const Quotation = () => {
         rate: item.rate.toString()
       })));
     } else {
-      setFormItems([{ service: 'Digital Marketing Services', quantity: 1, rate: quote.amount.toString() }]);
+      setFormItems([{ service: '', quantity: 1, rate: quote.amount ? quote.amount.toString() : '' }]);
     }
     
     setShowFormModal(true);
@@ -521,7 +181,7 @@ const Quotation = () => {
   };
 
   // Handle form submission (Create or Edit)
-  const handleFormSubmit = (e) => {
+  const handleFormSubmit = async (e) => {
     e.preventDefault();
     if (!formVendor || !formDate || !formValidUntil) {
       alert('Please fill out all fields.');
@@ -542,7 +202,17 @@ const Quotation = () => {
       rate: Number(item.rate)
     }));
 
-    const calculatedAmount = compiledItems.reduce((sum, item) => sum + (item.quantity * item.rate), 0);
+    let computed;
+    try {
+      const res = await API.post('/accounting/quotations/calculate', {
+        items: compiledItems,
+        taxRate: 18,
+      });
+      computed = res.data;
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to compute quotation totals.');
+      return;
+    }
 
     if (isEditing && selectedQuote) {
       // Edit existing quotation
@@ -558,8 +228,11 @@ const Quotation = () => {
                 clientAddress: formClientAddress,
                 date: formDate,
                 validUntil: formValidUntil,
-                items: compiledItems,
-                amount: calculatedAmount,
+                items: computed.items,
+                subtotal: computed.subtotal,
+                gstTotal: computed.gstTotal,
+                grandTotal: computed.grandTotal,
+                amount: computed.subtotal,
                 status: formStatus
               }
             : q
@@ -587,8 +260,11 @@ const Quotation = () => {
         clientAddress: formClientAddress,
         date: formDate,
         validUntil: formValidUntil,
-        items: compiledItems,
-        amount: calculatedAmount,
+        items: computed.items,
+        subtotal: computed.subtotal,
+        gstTotal: computed.gstTotal,
+        grandTotal: computed.grandTotal,
+        amount: computed.subtotal,
         status: formStatus
       };
 
@@ -1131,7 +807,7 @@ const Quotation = () => {
                     value={formClientPhone}
                     onChange={(e) => setFormClientPhone(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#0b5c3a] focus:bg-white dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100 dark:focus:border-emerald-500"
-                    placeholder="+91-987-654-3210"
+                    placeholder="Enter client phone"
                   />
                 </div>
 
@@ -1145,7 +821,7 @@ const Quotation = () => {
                     value={formClientEmail}
                     onChange={(e) => setFormClientEmail(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#0b5c3a] focus:bg-white dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100 dark:focus:border-emerald-500"
-                    placeholder="client@example.com"
+                    placeholder="Enter client email"
                   />
                 </div>
               </div>
@@ -1161,7 +837,7 @@ const Quotation = () => {
                   onChange={(e) => setFormClientAddress(e.target.value)}
                   rows="2"
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#0b5c3a] focus:bg-white dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100 dark:focus:border-emerald-500"
-                  placeholder="123, Business Park, 3rd Floor MG Road, Guntur-522001"
+                  placeholder="Enter client address"
                 />
               </div>
 
@@ -1311,16 +987,12 @@ const Quotation = () => {
         </div>
       )}
 
-      {/* ================= MODAL: DETAILED DOCUMENT VIEW (MANUEN INFOTECH TEMPLATE) ================= */}
+      {/* ================= MODAL: DETAILED DOCUMENT VIEW ================= */}
       {showViewModal && selectedQuote && (() => {
-        // Calculate items
         const quoteItems = selectedQuote.items && selectedQuote.items.length > 0 
           ? selectedQuote.items 
-          : [{ service: 'Digital Marketing Services', quantity: 1, rate: selectedQuote.amount }];
-        
-        const subtotal = quoteItems.reduce((sum, item) => sum + (item.quantity * item.rate), 0);
-        const gstTotal = subtotal * 0.18;
-        const grandTotal = subtotal + gstTotal;
+          : [];
+        const grandTotal = selectedQuote.grandTotal ?? selectedQuote.amount ?? 0;
 
         return (
           <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
@@ -1366,7 +1038,7 @@ const Quotation = () => {
                           />
                         ) : (
                           <div className="w-full h-full bg-[#0b5c3a] rounded-lg flex items-center justify-center text-white font-black text-lg">
-                            {activeCompany?.companyName?.[0] || 'M'}
+                            {activeCompany?.companyName?.[0] || 'C'}
                           </div>
                         )}
                       </div>
@@ -1374,7 +1046,7 @@ const Quotation = () => {
                       {/* Company name and subtitles */}
                       <div className="flex flex-col">
                         <h1 className="text-xl font-black text-slate-800 tracking-wider leading-none dark:text-white">
-                          {activeCompany?.companyName || 'MANUEN'}
+                          {activeCompany?.companyName || '—'}
                         </h1>
                         {activeCompany?.gstNumber && (
                           <span className="text-[8px] font-bold text-slate-500 dark:text-slate-400 mt-0.5 tracking-wide">
@@ -1393,7 +1065,6 @@ const Quotation = () => {
                     <div className="flex items-center gap-6">
                       <div className="hidden sm:block h-14 w-[1px] bg-slate-300 dark:bg-slate-600"></div>
                       <div className="shrink-0">
-                        <span className="text-[10px] uppercase font-extrabold text-slate-600 dark:text-slate-400 tracking-widest block mb-0.5">DIGITAL MARKETING</span>
                         <h2 className="text-2xl font-black text-[#0b5c3a] dark:text-emerald-400 tracking-widest leading-none">QUOTATION</h2>
                       </div>
                     </div>
@@ -1427,23 +1098,20 @@ const Quotation = () => {
                     {/* FROM Details (Left 4 cols) */}
                     <div className="md:col-span-4 space-y-2">
                       <span className="text-[10px] uppercase font-black text-[#0b5c3a] border-b-2 border-[#0b5c3a] pb-0.5 block w-fit mb-3 tracking-wider dark:text-emerald-400 dark:border-emerald-400">FROM</span>
-                      <p className="font-black text-slate-800 dark:text-white leading-tight">MANUEN INFOTECH</p>
-                      <p className="text-[9px] uppercase font-bold text-slate-550 dark:text-slate-400 leading-tight">DIGITAL SERVICES & IT SOLUTIONS</p>
+                      <p className="font-black text-slate-800 dark:text-white leading-tight">{activeCompany?.companyName || '—'}</p>
+                      {activeCompany?.gstNumber && (
+                        <p className="text-[9px] uppercase font-bold text-slate-550 dark:text-slate-400 leading-tight">GSTIN: {activeCompany.gstNumber}</p>
+                      )}
                       
                       <div className="space-y-1.5 pt-2">
                         <div className="flex items-center gap-2.5 text-slate-650 dark:text-slate-300">
                           <div className="w-5 h-5 rounded-full bg-[#0b5c3a] text-white flex items-center justify-center shrink-0 shadow-xs"><Phone size={10} /></div>
-                          <span>+91-799-700-1144</span>
-                        </div>
-                        <div className="flex items-center gap-2.5 text-slate-650 dark:text-slate-300">
-                          <div className="w-5 h-5 rounded-full bg-[#0b5c3a] text-white flex items-center justify-center shrink-0 shadow-xs"><Mail size={10} /></div>
-                          <span className="break-all">connect@manuen.com</span>
+                          <span>{activeCompany?.mobile || activeCompany?.phone || '—'}</span>
                         </div>
                         <div className="flex items-start gap-2.5 text-slate-650 dark:text-slate-300">
                           <div className="w-5 h-5 rounded-full bg-[#0b5c3a] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs"><MapPin size={10} /></div>
                           <div className="leading-tight">
-                            <p>Vaarahi Enclave, 6/13</p>
-                            <p>Brodipet, Guntur-2</p>
+                            <p>{activeCompany?.address || '—'}</p>
                           </div>
                         </div>
                       </div>
@@ -1460,26 +1128,25 @@ const Quotation = () => {
                     <div className="md:col-span-4 space-y-2">
                       <span className="text-[10px] uppercase font-black text-[#0b5c3a] border-b-2 border-[#0b5c3a] pb-0.5 block w-fit mb-3 tracking-wider dark:text-emerald-400 dark:border-emerald-400">TO</span>
                       <p className="font-black text-slate-800 dark:text-white leading-tight">
-                        {selectedQuote.clientName || 'CLIENT NAME'}
+                        {selectedQuote.clientName || '—'}
                       </p>
                       <p className="text-[9px] uppercase font-bold text-slate-550 dark:text-slate-400 leading-tight">
-                        {selectedQuote.vendor || 'COMPANY NAME'}
+                        {selectedQuote.vendor || '—'}
                       </p>
                       
                       <div className="space-y-1.5 pt-2">
                         <div className="flex items-center gap-2.5 text-slate-650 dark:text-slate-300">
                           <div className="w-5 h-5 rounded-full bg-[#0b5c3a] text-white flex items-center justify-center shrink-0 shadow-xs"><Phone size={10} /></div>
-                          <span>{selectedQuote.clientPhone || '+91-987-654-3210'}</span>
+                          <span>{selectedQuote.clientPhone || '—'}</span>
                         </div>
                         <div className="flex items-center gap-2.5 text-slate-650 dark:text-slate-300">
                           <div className="w-5 h-5 rounded-full bg-[#0b5c3a] text-white flex items-center justify-center shrink-0 shadow-xs"><Mail size={10} /></div>
-                          <span className="break-all">{selectedQuote.clientEmail || 'client@example.com'}</span>
+                          <span className="break-all">{selectedQuote.clientEmail || '—'}</span>
                         </div>
                         <div className="flex items-start gap-2.5 text-slate-650 dark:text-slate-300">
                           <div className="w-5 h-5 rounded-full bg-[#0b5c3a] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs"><MapPin size={10} /></div>
                           <div className="leading-tight">
-                            <p>{selectedQuote.clientAddress || '123, Business Park, 3rd Floor'}</p>
-                            {!selectedQuote.clientAddress && <p>MG Road, Guntur-522001</p>}
+                            <p>{selectedQuote.clientAddress || '—'}</p>
                           </div>
                         </div>
                       </div>
@@ -1501,8 +1168,8 @@ const Quotation = () => {
                         </thead>
                         <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
                           {quoteItems.map((item, i) => {
-                            const itemSubtotal = item.quantity * item.rate;
-                            const itemGst = itemSubtotal * 0.18;
+                            const itemSubtotal = item.itemSubtotal ?? 0;
+                            const itemGst = item.itemGst ?? 0;
                             return (
                               <tr key={i} className="hover:bg-slate-50/50 dark:hover:bg-slate-750/30">
                                 <td className="py-3 px-4 font-bold text-slate-800 dark:text-slate-200 leading-normal">
@@ -1554,25 +1221,25 @@ const Quotation = () => {
                         <li className="flex items-start gap-2">
                           <div className="w-1.5 h-1.5 rounded-full bg-[#0b5c3a] mt-1.5 shrink-0"></div>
                           <div>
-                            <span className="font-extrabold text-slate-650 dark:text-slate-300">A/c Holder's Name:</span> MANUEN INFOTECH (OPC)
+                            <span className="font-extrabold text-slate-650 dark:text-slate-300">A/c Holder's Name:</span> {activeCompany?.accountHolderName || '—'}
                           </div>
                         </li>
                         <li className="flex items-start gap-2">
                           <div className="w-1.5 h-1.5 rounded-full bg-[#0b5c3a] mt-1.5 shrink-0"></div>
                           <div>
-                            <span className="font-extrabold text-slate-650 dark:text-slate-300">Bank Name:</span> HDFC BANK
+                            <span className="font-extrabold text-slate-650 dark:text-slate-300">Bank Name:</span> {activeCompany?.bankName || '—'}
                           </div>
                         </li>
                         <li className="flex items-start gap-2">
                           <div className="w-1.5 h-1.5 rounded-full bg-[#0b5c3a] mt-1.5 shrink-0"></div>
                           <div>
-                            <span className="font-extrabold text-slate-650 dark:text-slate-300">Account No:</span> 50200118677718
+                            <span className="font-extrabold text-slate-650 dark:text-slate-300">Account No:</span> {activeCompany?.accountNumber || '—'}
                           </div>
                         </li>
                         <li className="flex items-start gap-2">
                           <div className="w-1.5 h-1.5 rounded-full bg-[#0b5c3a] mt-1.5 shrink-0"></div>
                           <div>
-                            <span className="font-extrabold text-slate-650 dark:text-slate-300">Branch & IFS Code:</span> Kothapet & HDFC0004266
+                            <span className="font-extrabold text-slate-650 dark:text-slate-300">Branch & IFS Code:</span> {activeCompany?.ifscCode || '—'}
                           </div>
                         </li>
                       </ul>

@@ -5,60 +5,66 @@ const companySettingSchema = new mongoose.Schema(
     companyName: {
       type: String,
       required: true,
-      default: 'MANUEN INFOTECH',
+
+    },
+    prefix: {
+      type: String,
+      required: true,
+      trim: true,
+      uppercase: true,
     },
     address: {
       type: String,
       required: true,
-      default: 'Vaarahi Enclave, 6/13 Brodipet, Guntur-2',
+
     },
     mobile: {
       type: String,
       required: true,
-      default: '799-700-1144',
+
     },
     phone: {
       type: String,
       required: true,
-      default: '0863-2223115, 2330548',
+
     },
     gstNumber: {
       type: String,
       required: true,
-      default: '37AAUCM1990N1ZH',
+
     },
     accountHolderName: {
       type: String,
       required: true,
-      default: 'MANUEN INFOTECH (OPC)',
+
     },
     bankName: {
       type: String,
       required: true,
-      default: 'HDFC BANK',
+
     },
     accountNumber: {
       type: String,
       required: true,
-      default: '50200118677718',
+
     },
     ifscCode: {
       type: String,
       required: true,
-      default: 'Kothapet & HDFC0004266',
+
     },
     defaultHsnCode: {
       type: String,
       required: true,
-      default: '998361',
+
     },
     logoUrl: {
       type: String,
-      default: '',
+
     },
     logoSquareUrl: {
       type: String,
-      default: '',
+
     },
     noteText: {
       type: String,
@@ -75,6 +81,29 @@ const companySettingSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+companySettingSchema.statics.getRequiredPrefix = async function (companyId) {
+  const company = companyId
+    ? await this.findById(companyId).select('prefix companyName')
+    : await this.findOne().select('prefix companyName');
+
+  if (!company) {
+    const err = new Error('No company profile found. Please register a company profile first.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const trimmed = typeof company.prefix === 'string' ? company.prefix.trim().toUpperCase() : '';
+  if (!trimmed) {
+    const err = new Error(
+      `Document prefix is not set for ${company.companyName || 'this company'}. Please set a prefix in Company settings.`
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+
+  return trimmed;
+};
 
 const CompanySetting = mongoose.model('CompanySetting', companySettingSchema);
 

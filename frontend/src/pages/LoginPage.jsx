@@ -7,7 +7,6 @@ import {
   User,
   ShieldCheck,
   Briefcase,
-  Sparkles,
   ArrowRight,
   Eye,
   EyeOff

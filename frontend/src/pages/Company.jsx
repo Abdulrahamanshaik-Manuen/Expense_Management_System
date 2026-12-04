@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import API from '../services/api';
+import API, { resolveAssetUrl } from '../services/api';
 import {
   Building,
   Plus,
@@ -17,28 +17,6 @@ import {
   DollarSign
 } from 'lucide-react';
 
-// Helper to generate initials/acronym from company name
-const getCompanyPrefix = (name) => {
-  if (!name) return 'MIT';
-  const upperName = name.toUpperCase().trim();
-  if (upperName.includes('MANUEN INFOTECH')) {
-    return 'MIT';
-  }
-  const words = upperName.split(/\s+/).filter(Boolean);
-  if (words.length >= 3) {
-    return words.slice(0, 3).map(w => w[0]).join('');
-  } else if (words.length === 2) {
-    const w1 = words[0];
-    const w2 = words[1];
-    if (w2.startsWith('INFO') && w2.length > 4) {
-      return w1[0] + 'IT';
-    }
-    return w1[0] + w2[0];
-  } else {
-    return upperName.slice(0, 3);
-  }
-};
-
 const Company = () => {
   const navigate = useNavigate();
   const [profiles, setProfiles] = useState([]);
@@ -54,6 +32,7 @@ const Company = () => {
   // Form State for New Company Profile
   const [newProfile, setNewProfile] = useState({
     companyName: '',
+    prefix: '',
     address: '',
     mobile: '',
     phone: '',
@@ -102,13 +81,13 @@ const Company = () => {
         localStorage.setItem('selectedCompanyId', activeProfile._id);
 
         if (activeProfile.logoUrl) {
-          setPreviewUrl(activeProfile.logoUrl.startsWith('data:') ? activeProfile.logoUrl : `http://localhost:5000${activeProfile.logoUrl}`);
+          setPreviewUrl(resolveAssetUrl(activeProfile.logoUrl));
         } else {
           setPreviewUrl('');
         }
 
         if (activeProfile.logoSquareUrl) {
-          setPreviewSquareUrl(activeProfile.logoSquareUrl.startsWith('data:') ? activeProfile.logoSquareUrl : `http://localhost:5000${activeProfile.logoSquareUrl}`);
+          setPreviewSquareUrl(resolveAssetUrl(activeProfile.logoSquareUrl));
         } else {
           setPreviewSquareUrl('');
         }
@@ -133,7 +112,8 @@ const Company = () => {
   // Handlers for Register Form
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setNewProfile(prev => ({ ...prev, [name]: value }));
+    const nextValue = name === 'prefix' ? value.toUpperCase().replace(/\s+/g, '') : value;
+    setNewProfile(prev => ({ ...prev, [name]: nextValue }));
   };
 
   const handleFileChange = (e) => {
@@ -155,7 +135,8 @@ const Company = () => {
   // Handlers for Edit Form
   const handleEditChange = (e) => {
     const { name, value } = e.target;
-    setSelectedProfile(prev => ({ ...prev, [name]: value }));
+    const nextValue = name === 'prefix' ? value.toUpperCase().replace(/\s+/g, '') : value;
+    setSelectedProfile(prev => ({ ...prev, [name]: nextValue }));
   };
 
   const handleEditFileChange = (e) => {
@@ -181,13 +162,13 @@ const Company = () => {
     window.dispatchEvent(new Event('company-changed'));
 
     if (profile.logoUrl) {
-      setPreviewUrl(profile.logoUrl.startsWith('data:') ? profile.logoUrl : `http://localhost:5000${profile.logoUrl}`);
+      setPreviewUrl(resolveAssetUrl(profile.logoUrl));
     } else {
       setPreviewUrl('');
     }
 
     if (profile.logoSquareUrl) {
-      setPreviewSquareUrl(profile.logoSquareUrl.startsWith('data:') ? profile.logoSquareUrl : `http://localhost:5000${profile.logoSquareUrl}`);
+      setPreviewSquareUrl(resolveAssetUrl(profile.logoSquareUrl));
     } else {
       setPreviewSquareUrl('');
     }
@@ -223,6 +204,7 @@ const Company = () => {
   const handleOpenAddModal = () => {
     setNewProfile({
       companyName: '',
+      prefix: '',
       address: '',
       mobile: '',
       phone: '',
@@ -293,7 +275,7 @@ const Company = () => {
       const formData = new FormData();
       Object.keys(selectedProfile).forEach(key => {
         if (key !== 'logoUrl' && key !== 'logoSquareUrl' && key !== '_id' && key !== 'createdAt' && key !== 'updatedAt') {
-          formData.append(key, selectedProfile[key]);
+          formData.append(key, selectedProfile[key] ?? '');
         }
       });
 
@@ -388,6 +370,9 @@ const Company = () => {
                     </div>
                     <p className="text-[11px] text-slate-500 mb-3 truncate">{profile.address}</p>
                     <div className="flex flex-wrap gap-2 text-[10px] text-slate-650">
+                      <span className="bg-blue-50 text-blue-700 px-2.5 py-1 rounded-lg border border-blue-200 font-bold">
+                        Prefix: {profile.prefix || 'Not Set'}
+                      </span>
                       <span className="bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">GSTIN: {profile.gstNumber}</span>
                       <span className="bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">{profile.bankName}</span>
                     </div>
@@ -437,8 +422,8 @@ const Company = () => {
             
             <form onSubmit={handleEditSubmit} className="space-y-5">
               
-              {/* Row 1: Company Name & HSN */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Row 1: Company Name, Prefix & HSN */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-2">Company Name</label>
                   <input
@@ -449,6 +434,19 @@ const Company = () => {
                     required
                     placeholder="e.g. AETHER DIGITAL SOLUTIONS"
                     className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-all placeholder:text-slate-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-2">Document Prefix</label>
+                  <input
+                    type="text"
+                    name="prefix"
+                    value={selectedProfile.prefix || ''}
+                    onChange={handleEditChange}
+                    required
+                    maxLength={10}
+                    placeholder="e.g. ADS"
+                    className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 uppercase font-bold tracking-wider focus:outline-none focus:border-blue-500 transition-all placeholder:text-slate-400 placeholder:normal-case placeholder:font-normal"
                   />
                 </div>
                 <div>
@@ -489,7 +487,7 @@ const Company = () => {
                     value={selectedProfile.mobile}
                     onChange={handleEditChange}
                     required
-                    placeholder="e.g. 799-700-1144"
+                    placeholder="Enter mobile number"
                     className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-all placeholder:text-slate-400"
                   />
                 </div>
@@ -501,7 +499,7 @@ const Company = () => {
                     value={selectedProfile.phone}
                     onChange={handleEditChange}
                     required
-                    placeholder="e.g. 0863-2223115"
+                    placeholder="Enter phone number"
                     className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-all placeholder:text-slate-400"
                   />
                 </div>
@@ -513,7 +511,7 @@ const Company = () => {
                     value={selectedProfile.gstNumber}
                     onChange={handleEditChange}
                     required
-                    placeholder="e.g. 37AAUCM1990N1ZH"
+                    placeholder="Enter GSTIN"
                     className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-all placeholder:text-slate-400"
                   />
                 </div>
@@ -718,9 +716,8 @@ const Company = () => {
                       </div>
                       <div>
                         <h4 className="font-extrabold text-blue-900 text-sm tracking-tight leading-none">
-                          {selectedProfile.companyName || 'MANUEN INFOTECH'}
+                          {selectedProfile.companyName || 'Company Name'}
                         </h4>
-                        <span className="text-[7px] text-green-600 font-bold tracking-wide">I N F O T E C H</span>
                       </div>
                     </div>
                   ) : previewUrl ? (
@@ -730,13 +727,12 @@ const Company = () => {
                   ) : (
                     <div className="flex items-center gap-2">
                       <div className="w-8 h-8 bg-blue-900 rounded-md flex items-center justify-center font-black text-white text-sm">
-                        {(selectedProfile.companyName || 'M')[0] || 'M'}
+                        {(selectedProfile.companyName || 'C')[0] || 'C'}
                       </div>
                       <div>
                         <h4 className="font-extrabold text-blue-900 text-sm tracking-tight leading-none">
-                          {selectedProfile.companyName || 'MANUEN INFOTECH'}
+                          {selectedProfile.companyName || 'Company Name'}
                         </h4>
-                        <span className="text-[7px] text-green-600 font-bold tracking-wide">I N F O T E C H</span>
                       </div>
                     </div>
                   )}
@@ -745,7 +741,7 @@ const Company = () => {
                 {/* Date & Invoice Info (No Box) */}
                 <div className="text-[7px] font-bold text-slate-800 flex flex-col justify-center gap-0.5 bg-transparent select-none text-right">
                   <div>Date : {new Date().toLocaleDateString('en-GB')}</div>
-                  <div>Invoice No : {getCompanyPrefix(selectedProfile.companyName)}{new Date().getFullYear()}001</div>
+                  <div>Invoice No : {selectedProfile.prefix || 'PREFIX'}{new Date().getFullYear()}001</div>
                 </div>
               </div>
 
@@ -758,10 +754,10 @@ const Company = () => {
                 <div className="border border-slate-300 bg-white">
                   <div className="bg-[#e8e5d3] font-bold p-1 border-b border-slate-300">FROM</div>
                   <div className="p-1.5 space-y-0.5">
-                    <p className="font-extrabold">{selectedProfile.companyName || 'MANUEN INFOTECH'}</p>
-                    <p className="text-slate-650">{selectedProfile.address || 'Vaarahi Enclave, 6/13 Brodipet, Guntur-2'}</p>
-                    <p className="text-slate-650">Mobile No : {selectedProfile.mobile || '799-700-1144'}</p>
-                    <p className="text-slate-650">GST No : {selectedProfile.gstNumber || '37AAUCM1990N1ZH'}</p>
+                    <p className="font-extrabold">{selectedProfile.companyName || '—'}</p>
+                    <p className="text-slate-650">{selectedProfile.address || '—'}</p>
+                    <p className="text-slate-650">Mobile No : {selectedProfile.mobile || '—'}</p>
+                    <p className="text-slate-650">GST No : {selectedProfile.gstNumber || '—'}</p>
                   </div>
                 </div>
 
@@ -769,11 +765,11 @@ const Company = () => {
                 <div className="border border-slate-300 bg-white">
                   <div className="bg-[#e8e5d3] font-bold p-1 border-b border-slate-300">BILL TO</div>
                   <div className="p-1.5 space-y-0.5">
-                    <p className="font-extrabold">SURYA ASSOCIATES</p>
-                    <p className="text-slate-600">20-08-148, Chalamaya Satram, Sangadigunta, GUNTUR-522003, AP.</p>
-                    <p className="text-slate-650">GST NO : 37AOCPS6929L1Z8</p>
-                    <p className="text-slate-650">Phone No : 0863-2223115</p>
-                    <p className="text-slate-650">Mobile No : 888-664-4111</p>
+                    <p className="font-extrabold">Customer Name</p>
+                    <p className="text-slate-600">Customer Billing Address</p>
+                    <p className="text-slate-650">GST NO : —</p>
+                    <p className="text-slate-650">Phone No : —</p>
+                    <p className="text-slate-650">Mobile No : —</p>
                   </div>
                 </div>
               </div>
@@ -794,19 +790,19 @@ const Company = () => {
                     <tr className="border-b border-black">
                       <td className="border-r border-black p-1.5 text-center">1</td>
                       <td className="border-r border-black p-1.5">
-                        <p className="font-bold">Digital Marketing poster service</p>
+                        <p className="font-bold">Service / Item Description</p>
                         <div className="mt-4 pl-8 space-y-1 font-extrabold text-slate-700">
                           <p>CGST (9%)</p>
                           <p>SGST (9%)</p>
                         </div>
                       </td>
-                      <td className="border-r border-black p-1.5 text-center">{selectedProfile.defaultHsnCode || '998361'}</td>
-                      <td className="border-r border-black p-1.5 text-center">6 Months</td>
+                      <td className="border-r border-black p-1.5 text-center">{selectedProfile.defaultHsnCode || '—'}</td>
+                      <td className="border-r border-black p-1.5 text-center">1</td>
                       <td className="p-1.5 text-right font-medium">
-                        <p>16,949.00/-</p>
+                        <p>{currencySymbol}0.00</p>
                         <div className="mt-4 space-y-1 font-extrabold">
-                          <p>1,525.50/-</p>
-                          <p>1,525.50/-</p>
+                          <p>{currencySymbol}0.00</p>
+                          <p>{currencySymbol}0.00</p>
                         </div>
                       </td>
                     </tr>
@@ -814,8 +810,8 @@ const Company = () => {
                       <td className="border-r border-black p-1.5 text-center">Total:</td>
                       <td className="border-r border-black p-1.5"></td>
                       <td className="border-r border-black p-1.5"></td>
-                      <td className="border-r border-black p-1.5 text-center">6 Months</td>
-                      <td className="p-1.5 text-right font-black">{currencySymbol}20,000.00/-</td>
+                      <td className="border-r border-black p-1.5 text-center">1</td>
+                      <td className="p-1.5 text-right font-black">{currencySymbol}0.00</td>
                     </tr>
                   </tbody>
                 </table>
@@ -835,18 +831,18 @@ const Company = () => {
                   </thead>
                   <tbody>
                     <tr className="border-b border-black">
-                      <td className="border-r border-black p-1 text-center font-bold">{selectedProfile.defaultHsnCode || '998361'}</td>
-                      <td className="border-r border-black p-1 text-right">16,949.00/-</td>
-                      <td className="border-r border-black p-1 text-right">1,525.50/-</td>
-                      <td className="border-r border-black p-1 text-right">1,525.50/-</td>
-                      <td className="p-1 text-right">3,051.00/-</td>
+                      <td className="border-r border-black p-1 text-center font-bold">{selectedProfile.defaultHsnCode || '—'}</td>
+                      <td className="border-r border-black p-1 text-right">{currencySymbol}0.00</td>
+                      <td className="border-r border-black p-1 text-right">{currencySymbol}0.00</td>
+                      <td className="border-r border-black p-1 text-right">{currencySymbol}0.00</td>
+                      <td className="p-1 text-right">{currencySymbol}0.00</td>
                     </tr>
                     <tr className="bg-[#e8e5d3] font-bold">
                       <td className="border-r border-black p-1 text-center">Total</td>
-                      <td className="border-r border-black p-1 text-right">16,949.00/-</td>
-                      <td className="border-r border-black p-1 text-right">1,525.50/-</td>
-                      <td className="border-r border-black p-1 text-right">1,525.50/-</td>
-                      <td className="p-1 text-right font-extrabold">3,051.00/-</td>
+                      <td className="border-r border-black p-1 text-right">{currencySymbol}0.00</td>
+                      <td className="border-r border-black p-1 text-right">{currencySymbol}0.00</td>
+                      <td className="border-r border-black p-1 text-right">{currencySymbol}0.00</td>
+                      <td className="p-1 text-right font-extrabold">{currencySymbol}0.00</td>
                     </tr>
                   </tbody>
                 </table>
@@ -857,15 +853,15 @@ const Company = () => {
                 <div>
                   <p className="font-black text-slate-900">Company's Bank Details</p>
                   <div className="mt-1 text-slate-650 space-y-0.5">
-                    <p>A/c Holder: {selectedProfile.accountHolderName || 'MANUEN INFOTECH (OPC)'}</p>
-                    <p>Bank Name: {selectedProfile.bankName || 'HDFC BANK'}</p>
-                    <p>Account No: {selectedProfile.accountNumber || '50200118677718'}</p>
-                    <p>Branch & IFS Code: {selectedProfile.ifscCode || 'Kothapet & HDFC0004266'}</p>
+                    <p>A/c Holder: {selectedProfile.accountHolderName || '—'}</p>
+                    <p>Bank Name: {selectedProfile.bankName || '—'}</p>
+                    <p>Account No: {selectedProfile.accountNumber || '—'}</p>
+                    <p>Branch & IFS Code: {selectedProfile.ifscCode || '—'}</p>
                   </div>
                 </div>
                 <div className="pl-6 border-l border-slate-200">
                   <p className="text-slate-500">Total Amount (in words):</p>
-                  <p className="font-extrabold text-slate-800">Twenty Thousand Rupees only</p>
+                  <p className="font-extrabold text-slate-800">—</p>
                 </div>
               </div>
 
@@ -873,7 +869,7 @@ const Company = () => {
               <div className="border border-black overflow-hidden text-[6px]">
                 <div className="bg-[#e8e5d3] border-b border-black font-extrabold text-center p-0.5">Note</div>
                 <p className="p-1 text-center italic text-slate-800">
-                  {selectedProfile.noteText || 'Please send payment within 30 days of receiving this invoice...'}
+                  {selectedProfile.noteText || '—'}
                 </p>
               </div>
 
@@ -908,8 +904,8 @@ const Company = () => {
             {/* Scrollable Form Content */}
             <div className="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar bg-white">
               
-              {/* Row 1: Company Name & HSN */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Row 1: Company Name, Prefix & HSN */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-2">Company Name</label>
                   <input
@@ -920,6 +916,19 @@ const Company = () => {
                     required
                     placeholder="e.g. AETHER DIGITAL SOLUTIONS"
                     className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-all placeholder:text-slate-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-2">Document Prefix</label>
+                  <input
+                    type="text"
+                    name="prefix"
+                    value={newProfile.prefix}
+                    onChange={handleChange}
+                    required
+                    maxLength={10}
+                    placeholder="e.g. ADS"
+                    className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 uppercase font-bold tracking-wider focus:outline-none focus:border-blue-500 transition-all placeholder:text-slate-400 placeholder:normal-case placeholder:font-normal"
                   />
                 </div>
                 <div>
@@ -960,7 +969,7 @@ const Company = () => {
                     value={newProfile.mobile}
                     onChange={handleChange}
                     required
-                    placeholder="e.g. 799-700-1144"
+                    placeholder="Enter mobile number"
                     className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-all placeholder:text-slate-400"
                   />
                 </div>
@@ -972,7 +981,7 @@ const Company = () => {
                     value={newProfile.phone}
                     onChange={handleChange}
                     required
-                    placeholder="e.g. 0863-2223115"
+                    placeholder="Enter phone number"
                     className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-all placeholder:text-slate-400"
                   />
                 </div>
@@ -984,7 +993,7 @@ const Company = () => {
                     value={newProfile.gstNumber}
                     onChange={handleChange}
                     required
-                    placeholder="e.g. 37AAUCM1990N1ZH"
+                    placeholder="Enter GSTIN"
                     className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-all placeholder:text-slate-400"
                   />
                 </div>
