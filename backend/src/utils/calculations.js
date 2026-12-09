@@ -252,7 +252,12 @@ export function computePurchaseEntryTotals({
 /**
  * Compute Quotation line items, GST, and grand total.
  */
-export function computeQuotationTotals({ items = [], taxRate = 18 } = {}) {
+export function computeQuotationTotals({
+  items = [],
+  taxRate = 18,
+  discountAmount = 0,
+  isInterState = false,
+} = {}) {
   const ratePct = Number(taxRate);
   const safeTaxRate = Number.isFinite(ratePct) ? ratePct : 18;
 
@@ -262,25 +267,49 @@ export function computeQuotationTotals({ items = [], taxRate = 18 } = {}) {
   const computedItems = (items || []).map((item) => {
     const qty = Number(item.quantity || 1);
     const rate = Number(item.rate || 0);
-    const itemSubtotal = qty * rate;
-    const itemGst = itemSubtotal * (safeTaxRate / 100);
+    const itemDiscount = Number(item.discount || 0);
+    const itemTaxRate = item.taxRate !== undefined && item.taxRate !== null && item.taxRate !== ''
+      ? Number(item.taxRate)
+      : safeTaxRate;
+
+    const itemSubtotal = Math.max(0, qty * rate - itemDiscount);
+    const itemGst = itemSubtotal * (itemTaxRate / 100);
     subtotal += itemSubtotal;
     gstTotal += itemGst;
     return {
+      ...(item.productRef ? { productRef: item.productRef } : {}),
       service: item.service || '',
+      ...(item.description ? { description: item.description } : {}),
+      ...(item.hsnCode ? { hsnCode: item.hsnCode } : {}),
       quantity: qty,
+      ...(item.unit ? { unit: item.unit } : {}),
       rate,
+      discount: itemDiscount,
+      taxRate: itemTaxRate,
       itemSubtotal,
       itemGst,
+      itemTotal: itemSubtotal + itemGst,
     };
   });
+
+  const docDiscount = Number(discountAmount || 0);
+  const grandTotal = Math.max(0, subtotal - docDiscount + gstTotal);
+  const cgstAmount = isInterState ? 0 : gstTotal / 2;
+  const sgstAmount = isInterState ? 0 : gstTotal / 2;
+  const igstAmount = isInterState ? gstTotal : 0;
 
   return {
     items: computedItems,
     subtotal,
+    amount: subtotal,
+    discountAmount: docDiscount,
     gstTotal,
-    grandTotal: subtotal + gstTotal,
+    cgstAmount,
+    sgstAmount,
+    igstAmount,
+    grandTotal,
     taxRate: safeTaxRate,
+    amountInWords: priceToWords(grandTotal),
   };
 }
 

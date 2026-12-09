@@ -2,6 +2,20 @@ import crypto from 'node:crypto';
 import User from '../models/User.js';
 import jwt from 'jsonwebtoken';
 import { sendEmail } from '../utils/sendEmail.js';
+import { ROLES, resolveEffectivePermissions } from '../superAdmin/permissions.js';
+
+const formatAuthUserPayload = (user, includeToken = false) => ({
+  _id: user._id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  isActive: user.isActive,
+  permissions: resolveEffectivePermissions(user),
+  allowedCompanies: Array.isArray(user.allowedCompanies)
+    ? user.allowedCompanies.map((c) => String(c._id || c))
+    : [],
+  ...(includeToken ? { token: generateToken(user._id) } : {}),
+});
 
 const escapeRegex = (val) => val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -24,8 +38,8 @@ export const registerUser = async (req, res) => {
       return res.status(400).json({ message: 'User already exists' });
     }
 
-    // Default to admin for all registered accounts
-    const userRole = 'admin';
+    // Default to admin for all public registered accounts
+    const userRole = ROLES.ADMIN;
 
     const user = await User.create({
       name,
@@ -35,13 +49,7 @@ export const registerUser = async (req, res) => {
     });
 
     if (user) {
-      res.status(201).json({
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        token: generateToken(user._id),
-      });
+      res.status(201).json(formatAuthUserPayload(user, true));
     } else {
       res.status(400).json({ message: 'Invalid user data' });
     }
@@ -61,13 +69,7 @@ export const loginUser = async (req, res) => {
         return res.status(401).json({ message: 'Account is deactivated' });
       }
 
-      res.json({
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        token: generateToken(user._id),
-      });
+      res.json(formatAuthUserPayload(user, true));
     } else {
       res.status(401).json({ message: 'Invalid email or password' });
     }
@@ -80,12 +82,7 @@ export const getUserProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user._id);
     if (user) {
-      res.json({
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      });
+      res.json(formatAuthUserPayload(user, false));
     } else {
       res.status(404).json({ message: 'User not found' });
     }

@@ -4,16 +4,17 @@ import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import connectDB from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
-import expenseRoutes from './routes/expenseRoutes.js';
-import expenseCategoryRoutes from './routes/expenseCategoryRoutes.js';
-import vendorRoutes from './routes/vendorRoutes.js';
-import purchaseRequestRoutes from './routes/purchaseRequestRoutes.js';
-import purchaseOrderRoutes from './routes/purchaseOrderRoutes.js';
-import purchaseEntryRoutes from './routes/purchaseEntryRoutes.js';
-import productRoutes from './routes/productRoutes.js';
-import invoiceRoutes from './routes/invoiceRoutes.js';
-import settingRoutes from './routes/settingRoutes.js';
-import accountingRoutes from './routes/accountingRoutes.js';
+import expenseRoutes from './routes/admin/expenseRoutes.js';
+import expenseCategoryRoutes from './routes/admin/expenseCategoryRoutes.js';
+import vendorRoutes from './routes/admin/vendorRoutes.js';
+import purchaseRequestRoutes from './routes/admin/purchaseRequestRoutes.js';
+import purchaseOrderRoutes from './routes/admin/purchaseOrderRoutes.js';
+import purchaseEntryRoutes from './routes/admin/purchaseEntryRoutes.js';
+import productRoutes from './routes/admin/productRoutes.js';
+import invoiceRoutes from './routes/admin/invoiceRoutes.js';
+import settingRoutes from './routes/admin/settingRoutes.js';
+import accountingRoutes from './routes/admin/accountingRoutes.js';
+import superAdminRoutes from './superAdmin/superAdminRoutes.js';
 
 
 // Load environment variables once before database initialization
@@ -37,6 +38,7 @@ app.use('/api/products', productRoutes);
 app.use('/api/invoices', invoiceRoutes);
 app.use('/api/settings', settingRoutes);
 app.use('/api/accounting', accountingRoutes);
+app.use('/api/super-admin', superAdminRoutes);
 
 
 app.get('/', (req, res) => {

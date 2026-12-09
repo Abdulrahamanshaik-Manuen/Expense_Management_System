@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
+import { ROLES, createDefaultAdminPermissions } from '../superAdmin/permissions.js';
 
 const userSchema = new mongoose.Schema(
   {
@@ -19,8 +20,25 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['admin'],
-      default: 'admin',
+      enum: [ROLES.SUPER_ADMIN, ROLES.ADMIN],
+      default: ROLES.ADMIN,
+    },
+    permissions: {
+      type: mongoose.Schema.Types.Mixed,
+      default: createDefaultAdminPermissions,
+    },
+    allowedCompanies: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'CompanySetting',
+      },
+    ],
+    permissionsUpdatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    permissionsUpdatedAt: {
+      type: Date,
     },
     isActive: {
       type: Boolean,

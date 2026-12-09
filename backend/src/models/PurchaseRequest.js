@@ -5,21 +5,12 @@ const purchaseRequestSchema = new mongoose.Schema(
     itemDescription: {
       type: String,
       required: true,
+      trim: true,
     },
     category: {
       type: String,
       required: true,
-      enum: [
-        'Domains & Hosting',
-        'Cloud Servers',
-        'Software Licenses',
-        'API Services',
-        'Laptops & Computers',
-        'Office Furniture',
-        'Networking Devices',
-        'Office Equipment',
-        'Other',
-      ],
+
     },
     estimatedBudget: {
       type: Number,

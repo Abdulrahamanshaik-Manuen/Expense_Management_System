@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -7,30 +7,44 @@ import {
   FileSpreadsheet,
   FileText,
   Layers,
-  Users,
   LogOut,
   BarChart3,
   Building,
-  X
+  ShieldCheck,
+  X,
 } from 'lucide-react';
+import {
+  getStoredUser,
+  isSuperAdmin,
+  hasModuleAccess,
+  hasAnyModuleAccess,
+} from '../superAdmin/permissions';
 
 const Sidebar = ({ isOpen, onClose }) => {
-  const userString = localStorage.getItem('user');
-  const user = userString ? JSON.parse(userString) : null;
+  const [user, setUser] = useState(() => getStoredUser());
+
+  useEffect(() => {
+    const syncUser = () => setUser(getStoredUser());
+    window.addEventListener('user-updated', syncUser);
+    return () => window.removeEventListener('user-updated', syncUser);
+  }, []);
 
   const navItems = [
-    { name: 'Home', path: '/', icon: <LayoutDashboard size={20} /> },
-    { name: 'Expenses', path: '/expenses', icon: <DollarSign size={20} /> },
-    { name: 'Purchases', path: '/purchases', icon: <ShoppingBag size={20} /> },
-    { name: 'Sales', path: '/sales', icon: <FileSpreadsheet size={20} /> },
-    { name: 'Quotations', path: '/quotations', icon: <FileText size={20} /> },
-    { name: 'Reports', path: '/reports', icon: <Layers size={20} /> },
-  ];
-
-  if (user?.role === 'admin') {
-    navItems.push({ name: 'Analytics', path: '/analytics', icon: <BarChart3 size={20} /> });
-    navItems.push({ name: 'Company', path: '/company', icon: <Building size={20} /> });
-  }
+    { name: 'Home', path: '/', icon: <LayoutDashboard size={20} />, visible: hasModuleAccess(user, 'dashboard') },
+    { name: 'Expenses', path: '/expenses', icon: <DollarSign size={20} />, visible: hasModuleAccess(user, 'expenses') },
+    {
+      name: 'Purchases',
+      path: '/purchases',
+      icon: <ShoppingBag size={20} />,
+      visible: hasAnyModuleAccess(user, ['purchases', 'vendors', 'purchaseOrders', 'purchaseRequests']),
+    },
+    { name: 'Sales', path: '/sales', icon: <FileSpreadsheet size={20} />, visible: hasModuleAccess(user, 'sales') },
+    { name: 'Quotations', path: '/quotations', icon: <FileText size={20} />, visible: hasModuleAccess(user, 'quotations') },
+    { name: 'Reports', path: '/reports', icon: <Layers size={20} />, visible: hasModuleAccess(user, 'reports') },
+    { name: 'Analytics', path: '/analytics', icon: <BarChart3 size={20} />, visible: hasModuleAccess(user, 'analytics') },
+    { name: 'Company', path: '/company', icon: <Building size={20} />, visible: hasModuleAccess(user, 'company') },
+    { name: 'Access Control', path: '/access-control', icon: <ShieldCheck size={20} />, visible: isSuperAdmin(user) },
+  ].filter((item) => item.visible);
 
   const handleLogout = () => {
     onClose?.();
@@ -83,7 +97,25 @@ const Sidebar = ({ isOpen, onClose }) => {
       </nav>
 
       {/* User Badge Info & Logout */}
-      <div className="p-4 border-t border-slate-900 bg-slate-950/40 space-y-3">
+      <div className="p-4 border-t border-slate-900 bg-slate-950/40 space-y-2.5">
+        {user && (
+          <div className="px-3 py-2 rounded-xl bg-slate-900/60 border border-slate-800/80 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-slate-200 truncate">{user.name}</p>
+              <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
+            </div>
+            <span
+              className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full shrink-0 ${
+                isSuperAdmin(user)
+                  ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40'
+                  : 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+              }`}
+            >
+              {isSuperAdmin(user) ? 'Super Admin' : 'Admin'}
+            </span>
+          </div>
+        )}
+
         <button
           onClick={handleLogout}
           className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-900 text-slate-300 hover:bg-red-950/30 hover:border-red-900/50 hover:text-red-400 text-xs font-bold transition-all duration-200 cursor-pointer bg-slate-900/30 shadow-sm"

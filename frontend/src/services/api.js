@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { syncCurrentUserProfile } from '../superAdmin/permissions';
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
@@ -32,6 +33,12 @@ API.interceptors.response.use(
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       window.location.href = '/login';
+    } else if (
+      error.response &&
+      error.response.status === 403 &&
+      !error.config?.url?.includes('/auth/profile')
+    ) {
+      syncCurrentUserProfile(API);
     }
     return Promise.reject(error);
   }
