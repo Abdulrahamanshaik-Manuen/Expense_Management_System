@@ -14,6 +14,7 @@ import asyncHandler from 'express-async-handler';
 // @access  Private (Manager/Admin)
 export const createInvoice = asyncHandler(async (req, res) => {
   const {
+    customer,
     customerName,
     customerCompany,
     customerPhone,
@@ -73,6 +74,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
 
   const invoice = new SaleInvoice({
     invoiceNumber,
+    ...(customer ? { customer } : {}),
     customerName,
     customerCompany,
     customerPhone,
@@ -100,7 +102,11 @@ export const createInvoice = asyncHandler(async (req, res) => {
 // @route   GET /api/invoices
 // @access  Private
 export const getInvoices = asyncHandler(async (req, res) => {
-  const invoices = await SaleInvoice.find({}).sort({ invoiceDate: -1, createdAt: -1 }).populate('createdBy', 'name email').populate('companyId');
+  const invoices = await SaleInvoice.find({})
+    .sort({ invoiceDate: -1, createdAt: -1 })
+    .populate('createdBy', 'name email')
+    .populate('companyId')
+    .populate('customer', 'name companyName email phone gstNumber');
   
   res.json(invoices.map(enrichSaleInvoice));
 });
@@ -109,7 +115,10 @@ export const getInvoices = asyncHandler(async (req, res) => {
 // @route   GET /api/invoices/:id
 // @access  Private
 export const getInvoiceById = asyncHandler(async (req, res) => {
-  const invoice = await SaleInvoice.findById(req.params.id).populate('createdBy', 'name email').populate('companyId');
+  const invoice = await SaleInvoice.findById(req.params.id)
+    .populate('createdBy', 'name email')
+    .populate('companyId')
+    .populate('customer', 'name companyName email phone gstNumber');
   if (!invoice) {
     res.status(404);
     throw new Error('Invoice not found');
@@ -169,6 +178,7 @@ export const deleteInvoice = asyncHandler(async (req, res) => {
 // @access  Private (Manager/Admin)
 export const updateInvoice = asyncHandler(async (req, res) => {
   const {
+    customer,
     customerName,
     customerCompany,
     customerPhone,
@@ -189,6 +199,7 @@ export const updateInvoice = asyncHandler(async (req, res) => {
     throw new Error('Invoice not found');
   }
 
+  if (customer !== undefined) invoice.customer = customer || undefined;
   if (customerName !== undefined) invoice.customerName = customerName;
   if (customerCompany !== undefined) invoice.customerCompany = customerCompany;
   if (customerPhone !== undefined) invoice.customerPhone = customerPhone;

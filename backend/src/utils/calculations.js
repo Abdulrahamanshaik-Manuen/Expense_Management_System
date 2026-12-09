@@ -1004,3 +1004,52 @@ export function computeVendorDetailsSummary({
     expenses: filteredExpenses,
   };
 }
+
+export function computeCustomerDetailsSummary({
+  customer,
+  saleInvoices = [],
+  quotations = [],
+  companyId = '',
+}) {
+  const custEmailLower = (customer?.email || '').trim().toLowerCase();
+  const custNameLower = (customer?.name || '').trim().toLowerCase();
+  const custIdStr = customer?._id ? String(customer._id) : '';
+
+  const filteredInvoices = saleInvoices
+    .filter((inv) => matchesCompany(inv, companyId))
+    .filter((inv) => {
+      const invCustId = inv.customer?._id || inv.customer;
+      if (custIdStr && invCustId && String(invCustId) === custIdStr) return true;
+      const invEmail = (inv.customerEmail || '').trim().toLowerCase();
+      const invName = (inv.customerName || '').trim().toLowerCase();
+      return (custEmailLower && invEmail === custEmailLower) || (custNameLower && invName === custNameLower);
+    })
+    .map(enrichSaleInvoice);
+
+  const filteredQuotations = quotations
+    .filter((q) => matchesCompany(q, companyId))
+    .filter((q) => {
+      const qEmail = (q.clientEmail || '').trim().toLowerCase();
+      const qName = (q.clientName || '').trim().toLowerCase();
+      return (custEmailLower && qEmail === custEmailLower) || (custNameLower && qName === custNameLower);
+    })
+    .map((q) => (typeof q.toObject === 'function' ? q.toObject() : { ...q }));
+
+  const totalInvoiced = filteredInvoices.reduce((sum, inv) => sum + (inv.totalAmount || 0), 0);
+  const totalReceived = filteredInvoices.reduce((sum, inv) => sum + (inv.amountPaid || 0), 0);
+  const totalDue = filteredInvoices.reduce((sum, inv) => sum + (inv.amountDue || 0), 0);
+
+  return {
+    customer,
+    summary: {
+      totalInvoiced,
+      totalReceived,
+      totalDue,
+      invoiceCount: filteredInvoices.length,
+      quotationCount: filteredQuotations.length,
+      totalTransactions: filteredInvoices.length + filteredQuotations.length,
+    },
+    invoices: filteredInvoices,
+    quotations: filteredQuotations,
+  };
+}

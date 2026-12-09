@@ -18,17 +18,42 @@ import {
   X,
   Eye,
   FileSpreadsheet,
-  Edit
+  Edit,
+  Building,
+  Users
 } from 'lucide-react';
+
+const EMPTY_CUSTOMER_FORM = {
+  name: '',
+  companyName: '',
+  category: '',
+  contactPerson: '',
+  email: '',
+  phone: '',
+  address: '',
+  country: '',
+  state: '',
+  city: '',
+  pincode: '',
+  gstNumber: '',
+  panNumber: '',
+  paymentTerms: '',
+  bankName: '',
+  accountNumber: '',
+  ifscCode: '',
+  accountHolderName: '',
+  notes: '',
+};
 
 const Sales = () => {
 
-  const [activeTab, setActiveTab] = useState('invoices'); // invoices, products
+  const [activeTab, setActiveTab] = useState('invoices'); // invoices, customers, products
   const [user, setUser] = useState(() => getStoredUser() || { role: 'admin' });
   const [loading, setLoading] = useState(false);
 
   // DB structures
   const [invoices, setInvoices] = useState([]);
+  const [customers, setCustomers] = useState([]);
   const [products, setProducts] = useState([]);
   const [companyProfiles, setCompanyProfiles] = useState([]);
 
@@ -82,6 +107,13 @@ const Sales = () => {
   // Modals / Toggles
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [showAddInvoice, setShowAddInvoice] = useState(false);
+  const [showAddCustomer, setShowAddCustomer] = useState(false);
+  const [isEditingCustomer, setIsEditingCustomer] = useState(false);
+  const [editingCustomerId, setEditingCustomerId] = useState(null);
+  const [showCustomerDetailsModal, setShowCustomerDetailsModal] = useState(false);
+  const [customerDetailsData, setCustomerDetailsData] = useState(null);
+  const [customerDetailsLoading, setCustomerDetailsLoading] = useState(false);
+  const [customerSearch, setCustomerSearch] = useState('');
   const [showExportModal, setShowExportModal] = useState(false);
   const [selectedInvoiceForExport, setSelectedInvoiceForExport] = useState(null);
   const [selectedCompanyId, setSelectedCompanyId] = useState('');
@@ -92,6 +124,7 @@ const Sales = () => {
 
 
   // Form states
+  const [customerForm, setCustomerForm] = useState(EMPTY_CUSTOMER_FORM);
   // 1. Product catalog
   const [prodForm, setProdForm] = useState({
     name: '',
@@ -102,6 +135,7 @@ const Sales = () => {
 
   // 2. Sale Invoice Form
   const [invoiceForm, setInvoiceForm] = useState({
+    customer: '',
     customerName: '',
     customerCompany: '',
     customerPhone: '',
@@ -135,14 +169,16 @@ const Sales = () => {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [invRes, prodRes, settingsRes] = await Promise.all([
+      const [invRes, prodRes, settingsRes, custRes] = await Promise.all([
         API.get('/invoices'),
         API.get('/products'),
         API.get('/settings'),
+        API.get('/customers'),
       ]);
       setInvoices(invRes.data);
       setProducts(prodRes.data);
       setCompanyProfiles(settingsRes.data);
+      setCustomers(custRes.data || []);
       if (settingsRes.data && settingsRes.data.length > 0) {
         const activeId = localStorage.getItem('selectedCompanyId') || settingsRes.data[0]._id;
         setInvoiceForm(prev => ({
@@ -196,6 +232,158 @@ const Sales = () => {
       showAlert(err.response?.data?.message || 'Error creating product.');
     }
   };
+
+  // Customer CRUD & Details helpers
+  const buildCustomerAddressLine = (cust) =>
+    [cust?.address, cust?.city, cust?.state, cust?.pincode, cust?.country].filter(Boolean).join(', ');
+
+  const selectSavedCustomer = (customerId) => {
+    if (!customerId) {
+      setInvoiceForm((prev) => ({ ...prev, customer: '' }));
+      return;
+    }
+    const matched = customers.find((c) => c._id === customerId);
+    if (!matched) return;
+    setInvoiceForm((prev) => ({
+      ...prev,
+      customer: matched._id,
+      customerName: matched.name || prev.customerName,
+      customerCompany: matched.companyName || '',
+      customerPhone: matched.phone || '',
+      customerEmail: matched.email || '',
+      customerAddress: buildCustomerAddressLine(matched) || '',
+      customerGst: matched.gstNumber || '',
+    }));
+  };
+
+  const openCreateCustomerModal = () => {
+    setIsEditingCustomer(false);
+    setEditingCustomerId(null);
+    setCustomerForm(EMPTY_CUSTOMER_FORM);
+    setShowAddCustomer(true);
+  };
+
+  const openEditCustomerModal = (cust) => {
+    setIsEditingCustomer(true);
+    setEditingCustomerId(cust._id);
+    setCustomerForm({
+      name: cust.name || '',
+      companyName: cust.companyName || '',
+      category: cust.category || '',
+      contactPerson: cust.contactPerson || '',
+      email: cust.email || '',
+      phone: cust.phone || '',
+      address: cust.address || '',
+      country: cust.country || '',
+      state: cust.state || '',
+      city: cust.city || '',
+      pincode: cust.pincode || '',
+      gstNumber: cust.gstNumber || '',
+      panNumber: cust.panNumber || '',
+      paymentTerms: cust.paymentTerms || '',
+      bankName: cust.bankName || '',
+      accountNumber: cust.accountNumber || '',
+      ifscCode: cust.ifscCode || '',
+      accountHolderName: cust.accountHolderName || '',
+      notes: cust.notes || '',
+    });
+    setShowAddCustomer(true);
+  };
+
+  const handleCustomerSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        ...customerForm,
+        ...(activeCompanyId ? { companyId: activeCompanyId } : {}),
+      };
+      if (isEditingCustomer && editingCustomerId) {
+        await API.put(`/customers/${editingCustomerId}`, payload);
+      } else {
+        await API.post('/customers', payload);
+      }
+      setCustomerForm(EMPTY_CUSTOMER_FORM);
+      setIsEditingCustomer(false);
+      setEditingCustomerId(null);
+      setShowAddCustomer(false);
+      fetchData();
+    } catch (err) {
+      showAlert(err.response?.data?.message || 'Error saving customer.');
+    }
+  };
+
+  const handleDeleteCustomer = async (custId) => {
+    const confirmed = await showConfirm({
+      title: 'Delete Customer',
+      message: 'Are you sure you want to delete this customer record?',
+      confirmText: 'Delete',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
+    try {
+      await API.delete(`/customers/${custId}`);
+      fetchData();
+    } catch (err) {
+      showAlert(err.response?.data?.message || 'Error deleting customer.');
+    }
+  };
+
+  const openCustomerDetails = async (customer) => {
+    setCustomerDetailsData({
+      customer,
+      summary: {
+        totalInvoiced: 0,
+        totalReceived: 0,
+        totalDue: 0,
+        invoiceCount: 0,
+        quotationCount: 0,
+        totalTransactions: 0,
+      },
+      invoices: [],
+      quotations: [],
+    });
+    setCustomerDetailsLoading(true);
+    setShowCustomerDetailsModal(true);
+    try {
+      const res = await API.get(`/customers/${customer._id}/details`, {
+        params: { companyId: activeCompanyId || undefined },
+      });
+      setCustomerDetailsData(res.data);
+    } catch (err) {
+      console.error(err);
+      showAlert(err.response?.data?.message || 'Failed to load customer details.');
+    } finally {
+      setCustomerDetailsLoading(false);
+    }
+  };
+
+  const getCustomerInvoiceSummary = (cust) => {
+    const custEmail = (cust.email || '').trim().toLowerCase();
+    const custName = (cust.name || '').trim().toLowerCase();
+    const matched = filteredInvoices.filter((inv) => {
+      const invCustId = inv.customer?._id || inv.customer;
+      if (invCustId && String(invCustId) === String(cust._id)) return true;
+      return (
+        (custEmail && (inv.customerEmail || '').trim().toLowerCase() === custEmail) ||
+        (custName && (inv.customerName || '').trim().toLowerCase() === custName)
+      );
+    });
+    if (matched.length === 0) return 'No Invoices';
+    return matched.map((inv) => `#${inv.invoiceNumber}`).join(', ');
+  };
+
+  const filteredCustomers = customers.filter((cust) => {
+    const q = customerSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (cust.name || '').toLowerCase().includes(q) ||
+      (cust.companyName || '').toLowerCase().includes(q) ||
+      (cust.email || '').toLowerCase().includes(q) ||
+      (cust.phone || '').toLowerCase().includes(q) ||
+      (cust.category || '').toLowerCase().includes(q) ||
+      (cust.city || '').toLowerCase().includes(q)
+    );
+  });
 
   // Delete product
   const handleDeleteProduct = async (prodId) => {
@@ -251,6 +439,7 @@ const Sales = () => {
         await API.post('/invoices', invoiceForm);
       }
       setInvoiceForm({
+        customer: '',
         customerName: '',
         customerCompany: '',
         customerPhone: '',
@@ -276,6 +465,7 @@ const Sales = () => {
     setIsEditing(true);
     setEditingId(inv._id);
     setInvoiceForm({
+      customer: inv.customer?._id || inv.customer || '',
       customerName: inv.customerName || '',
       customerCompany: inv.customerCompany || '',
       customerPhone: inv.customerPhone || '',
@@ -321,6 +511,7 @@ const Sales = () => {
     setIsEditing(false);
     setEditingId(null);
     setInvoiceForm({
+      customer: '',
       customerName: '',
       customerCompany: '',
       customerPhone: '',
@@ -362,6 +553,13 @@ const Sales = () => {
             Invoices
           </button>
           <button
+            onClick={() => setActiveTab('customers')}
+            className={`px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all duration-200 cursor-pointer ${activeTab === 'customers' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
+              }`}
+          >
+            Customers
+          </button>
+          <button
             onClick={() => setActiveTab('products')}
             className={`px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all duration-200 cursor-pointer ${activeTab === 'products' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
               }`}
@@ -377,6 +575,7 @@ const Sales = () => {
                 setIsEditing(false);
                 setEditingId(null);
                 setInvoiceForm({
+                  customer: '',
                   customerName: '',
                   customerCompany: '',
                   customerPhone: '',
@@ -392,6 +591,15 @@ const Sales = () => {
               className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl font-semibold text-xs transition-all cursor-pointer shadow-lg shadow-blue-500/10"
             >
               <Plus size={16} /> Create Invoice
+            </button>
+          )}
+
+          {activeTab === 'customers' && hasPermission(user, 'sales', 'create') && (
+            <button
+              onClick={openCreateCustomerModal}
+              className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl font-semibold text-xs transition-all cursor-pointer shadow-lg shadow-blue-500/10"
+            >
+              <Plus size={16} /> Add Customer
             </button>
           )}
 
@@ -598,7 +806,135 @@ const Sales = () => {
       </>
     )}
 
-      {/* ================= TAB 2: SERVICE CATALOGUE ================= */}
+      {/* ================= TAB 2: CUSTOMERS REGISTRY ================= */}
+      {!loading && activeTab === 'customers' && (
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-200">
+            <div>
+              <h4 className="font-extrabold text-sm text-slate-800 flex items-center gap-2">
+                <Users className="text-blue-600" size={16} /> Registered Customers
+              </h4>
+              <p className="text-[11px] text-slate-500 mt-0.5">Customer profiles, billing details, and sales history</p>
+            </div>
+            <input
+              type="text"
+              value={customerSearch}
+              onChange={(e) => setCustomerSearch(e.target.value)}
+              placeholder="Search name, company, email, city..."
+              className="h-9 w-full sm:w-64 bg-slate-50 border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredCustomers.length === 0 ? (
+              <div className="col-span-full text-center py-12 text-slate-400 font-medium text-xs">
+                {customers.length === 0
+                  ? 'No customers registered yet. Click "Add Customer" to create one.'
+                  : 'No customers matching your search.'}
+              </div>
+            ) : (
+              filteredCustomers.map((cust) => (
+                <div
+                  key={cust._id}
+                  className="bg-slate-50 border border-slate-200 rounded-2xl p-5 hover:border-slate-300 hover:bg-white hover:shadow-md transition-all duration-300 flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3 border-b border-slate-200 pb-2">
+                      <div className="min-w-0 pr-2">
+                        <h5 className="font-bold text-xs text-slate-800 truncate">{cust.name}</h5>
+                        {cust.companyName && (
+                          <p className="text-[10px] text-slate-500 truncate">{cust.companyName}</p>
+                        )}
+                      </div>
+                      {cust.category && (
+                        <span className="text-[9px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full shrink-0">
+                          {cust.category}
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-1.5 text-[10px] text-slate-600">
+                      <p><span className="font-bold text-slate-400">Contact:</span> {cust.contactPerson || 'N/A'}</p>
+                      <p><span className="font-bold text-slate-400">Email:</span> {cust.email}</p>
+                      {cust.phone && <p><span className="font-bold text-slate-400">Phone:</span> {cust.phone}</p>}
+                      {cust.gstNumber && <p><span className="font-bold text-slate-400">GSTIN:</span> {cust.gstNumber}</p>}
+                      {buildCustomerAddressLine(cust) && (
+                        <p>
+                          <span className="font-bold text-slate-400">Address:</span>{' '}
+                          {buildCustomerAddressLine(cust)}
+                        </p>
+                      )}
+                      <p className="bg-slate-100/80 p-1.5 rounded border border-slate-200/60 mt-2 truncate">
+                        <span className="font-bold text-slate-400 block mb-0.5">Sales Invoices:</span>
+                        {getCustomerInvoiceSummary(cust)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 pt-3 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openCustomerDetails(cust)}
+                      className="inline-flex items-center gap-1 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-slate-700 hover:text-blue-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm"
+                    >
+                      <Eye size={12} className="text-blue-500" />
+                      View
+                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {hasPermission(user, 'sales', 'create') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsEditing(false);
+                            setEditingId(null);
+                            setInvoiceForm({
+                              customer: cust._id,
+                              customerName: cust.name || '',
+                              customerCompany: cust.companyName || '',
+                              customerPhone: cust.phone || '',
+                              customerEmail: cust.email || '',
+                              customerAddress: buildCustomerAddressLine(cust) || '',
+                              customerGst: cust.gstNumber || '',
+                              amountPaid: '0',
+                              companyId: localStorage.getItem('selectedCompanyId') || companyProfiles[0]?._id || '',
+                              items: [{ name: '', quantity: 1, price: '', discount: 0, taxRate: 18 }],
+                            });
+                            setShowAddInvoice(true);
+                          }}
+                          className="inline-flex items-center gap-1 bg-blue-600 hover:bg-blue-500 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors cursor-pointer"
+                        >
+                          <Plus size={12} /> Invoice
+                        </button>
+                      )}
+                      {hasPermission(user, 'sales', 'edit') && (
+                        <button
+                          type="button"
+                          onClick={() => openEditCustomerModal(cust)}
+                          title="Edit Customer"
+                          className="p-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-xl cursor-pointer transition-colors"
+                        >
+                          <Edit size={13} />
+                        </button>
+                      )}
+                      {hasPermission(user, 'sales', 'delete') && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCustomer(cust._id)}
+                          title="Delete Customer"
+                          className="p-1.5 bg-white hover:bg-red-50 text-slate-500 hover:text-red-600 border border-slate-200 hover:border-red-200 rounded-xl cursor-pointer transition-colors"
+                        >
+                          <Trash size={13} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 3: SERVICE CATALOGUE ================= */}
       {!loading && activeTab === 'products' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {products.length === 0 ? (
@@ -753,9 +1089,25 @@ const Sales = () => {
             <div className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar bg-white">
               {/* Client Inline Info Section */}
               <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-3">
-                <h4 className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2">
-                  <User size={12} className="text-blue-500" /> Client Billing Inline Details
-                </h4>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <h4 className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2">
+                    <User size={12} className="text-blue-500" /> Client Billing Details
+                  </h4>
+                  {customers.length > 0 && (
+                    <select
+                      value={invoiceForm.customer || ''}
+                      onChange={(e) => selectSavedCustomer(e.target.value)}
+                      className="h-8 bg-white border border-slate-200 rounded-lg px-2.5 text-[11px] text-slate-700 font-medium focus:outline-none focus:border-blue-500 cursor-pointer"
+                    >
+                      <option value="">-- Select Saved Customer (Optional) --</option>
+                      {customers.map((c) => (
+                        <option key={c._id} value={c._id}>
+                          {c.name}{c.companyName ? ` (${c.companyName})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
@@ -1380,6 +1732,481 @@ const Sales = () => {
                 </button>
               </div>
 
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ================= MODAL: ADD / EDIT CUSTOMER ================= */}
+      {showAddCustomer && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
+          <form
+            onSubmit={handleCustomerSubmit}
+            className="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-slate-800"
+          >
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
+              <h3 className="text-base font-bold text-slate-800">
+                {isEditingCustomer ? 'Edit Customer' : 'Register Sales Customer'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowAddCustomer(false)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1 rounded-lg hover:bg-slate-100 transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar bg-white">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Customer Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={customerForm.name}
+                    onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                    placeholder="e.g. John Doe / Acme Client"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Company Name</label>
+                  <input
+                    type="text"
+                    value={customerForm.companyName}
+                    onChange={(e) => setCustomerForm({ ...customerForm, companyName: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                    placeholder="e.g. Acme Tech Pvt Ltd"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Contact Person</label>
+                  <input
+                    type="text"
+                    value={customerForm.contactPerson}
+                    onChange={(e) => setCustomerForm({ ...customerForm, contactPerson: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                    placeholder="Primary contact person"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Category / Segment</label>
+                  <input
+                    type="text"
+                    value={customerForm.category}
+                    onChange={(e) => setCustomerForm({ ...customerForm, category: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                    placeholder="e.g. Enterprise, Retail, SaaS Client"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Email Address *</label>
+                  <input
+                    type="email"
+                    required
+                    value={customerForm.email}
+                    onChange={(e) => setCustomerForm({ ...customerForm, email: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                    placeholder="accounts@client.com"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Phone Number</label>
+                  <input
+                    type="text"
+                    value={customerForm.phone}
+                    onChange={(e) => setCustomerForm({ ...customerForm, phone: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                    placeholder="+91..."
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">GSTIN</label>
+                  <input
+                    type="text"
+                    value={customerForm.gstNumber}
+                    onChange={(e) => setCustomerForm({ ...customerForm, gstNumber: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                    placeholder="GSTIN"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">PAN Number</label>
+                  <input
+                    type="text"
+                    value={customerForm.panNumber}
+                    onChange={(e) => setCustomerForm({ ...customerForm, panNumber: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                    placeholder="PAN"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Payment Type</label>
+                  <select
+                    value={customerForm.paymentTerms}
+                    onChange={(e) => setCustomerForm({ ...customerForm, paymentTerms: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
+                  >
+                    <option value="">Select Payment Type</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Credit/Debit Card">Credit/Debit Card</option>
+                    <option value="UPI">UPI</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Street / Billing Address</label>
+                <input
+                  type="text"
+                  value={customerForm.address}
+                  onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })}
+                  className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  placeholder="Billing street address..."
+                />
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Country</label>
+                  <input
+                    type="text"
+                    value={customerForm.country}
+                    onChange={(e) => setCustomerForm({ ...customerForm, country: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                    placeholder="Country"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">State</label>
+                  <input
+                    type="text"
+                    value={customerForm.state}
+                    onChange={(e) => setCustomerForm({ ...customerForm, state: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                    placeholder="State"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">City</label>
+                  <input
+                    type="text"
+                    value={customerForm.city}
+                    onChange={(e) => setCustomerForm({ ...customerForm, city: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                    placeholder="City"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Pincode</label>
+                  <input
+                    type="text"
+                    value={customerForm.pincode}
+                    onChange={(e) => setCustomerForm({ ...customerForm, pincode: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                    placeholder="Pincode"
+                  />
+                </div>
+              </div>
+
+              <div className="border-t border-slate-100 pt-4 mt-2">
+                <h4 className="text-[10px] font-extrabold text-blue-600 uppercase tracking-widest mb-3">Customer Bank Details (Optional)</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Account Holder Name</label>
+                    <input
+                      type="text"
+                      value={customerForm.accountHolderName}
+                      onChange={(e) => setCustomerForm({ ...customerForm, accountHolderName: e.target.value })}
+                      className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                      placeholder="Account holder"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Bank Name</label>
+                    <input
+                      type="text"
+                      value={customerForm.bankName}
+                      onChange={(e) => setCustomerForm({ ...customerForm, bankName: e.target.value })}
+                      className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                      placeholder="e.g. HDFC Bank"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Account Number</label>
+                    <input
+                      type="text"
+                      value={customerForm.accountNumber}
+                      onChange={(e) => setCustomerForm({ ...customerForm, accountNumber: e.target.value })}
+                      className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                      placeholder="Account number"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">IFSC Code</label>
+                    <input
+                      type="text"
+                      value={customerForm.ifscCode}
+                      onChange={(e) => setCustomerForm({ ...customerForm, ifscCode: e.target.value })}
+                      className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                      placeholder="IFSC Code"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Notes</label>
+                <textarea
+                  rows="2"
+                  value={customerForm.notes}
+                  onChange={(e) => setCustomerForm({ ...customerForm, notes: e.target.value })}
+                  className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:border-blue-500 resize-none"
+                  placeholder="Optional customer billing notes..."
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
+              <button
+                type="button"
+                onClick={() => setShowAddCustomer(false)}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-500 text-xs font-semibold cursor-pointer bg-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="bg-blue-600 hover:bg-blue-500 text-white rounded-xl px-5 py-2.5 text-xs font-semibold cursor-pointer shadow-lg shadow-blue-500/10"
+              >
+                {isEditingCustomer ? 'Save Changes' : 'Add Customer'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ================= MODAL: CUSTOMER DETAILS & TRANSACTIONS ================= */}
+      {showCustomerDetailsModal && customerDetailsData?.customer && (() => {
+        const cust = customerDetailsData.customer;
+        const summary = customerDetailsData.summary || {};
+        const custInvoices = customerDetailsData.invoices || [];
+        const custQuotations = customerDetailsData.quotations || [];
+
+        return (
+          <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-start justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in">
+            <div className="w-full max-w-5xl bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl relative my-8 text-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCustomerDetailsModal(false);
+                  setCustomerDetailsData(null);
+                }}
+                className="absolute top-6 right-6 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer p-1.5 hover:bg-slate-100 rounded-lg"
+              >
+                <X size={20} />
+              </button>
+
+              <div className="pb-4 mb-6 border-b border-slate-200">
+                <div className="flex flex-wrap items-center gap-2 mb-1">
+                  <Building size={18} className="text-blue-600" />
+                  <h3 className="text-xl font-black text-slate-900">{cust.name}</h3>
+                  {cust.companyName && (
+                    <span className="text-xs font-semibold text-slate-500">({cust.companyName})</span>
+                  )}
+                  {cust.category && (
+                    <span className="text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full">
+                      {cust.category}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 font-medium">
+                  Customer profile, billing details, sales invoices, and quotation history
+                </p>
+              </div>
+
+              {customerDetailsLoading ? (
+                <div className="text-slate-500 text-center py-20">
+                  <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                  <p className="text-xs font-bold tracking-wide text-slate-500">Loading customer profile and transactions...</p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Invoiced</span>
+                      <p className="text-lg font-black text-slate-900 mt-1">{(summary.totalInvoiced || 0).toLocaleString()}</p>
+                      <span className="text-[10px] text-slate-500">{summary.invoiceCount || 0} sales invoices</span>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Received</span>
+                      <p className="text-lg font-black text-emerald-600 mt-1">{(summary.totalReceived || 0).toLocaleString()}</p>
+                      <span className="text-[10px] text-slate-500">Collected payments</span>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Balance Due</span>
+                      <p className={`text-lg font-black mt-1 ${(summary.totalDue || 0) > 0 ? 'text-red-600' : 'text-emerald-700'}`}>
+                        {(summary.totalDue || 0).toLocaleString()}
+                      </p>
+                      <span className="text-[10px] text-slate-500">Receivable balance</span>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Activity</span>
+                      <p className="text-lg font-black text-blue-600 mt-1">{summary.totalTransactions || 0}</p>
+                      <span className="text-[10px] text-slate-500">{summary.quotationCount || 0} quotations</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+                      <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">Customer Contact & Address</h4>
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Contact Person</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{cust.contactPerson || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Email</p>
+                          <p className="font-bold text-slate-800 mt-0.5 break-all">{cust.email || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Phone</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{cust.phone || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Payment Type</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{cust.paymentTerms || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">GSTIN</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{cust.gstNumber || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">PAN</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{cust.panNumber || 'N/A'}</p>
+                        </div>
+                        <div className="col-span-2">
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Address</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{buildCustomerAddressLine(cust) || 'N/A'}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+                      <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">Bank Details & Notes</h4>
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Account Holder</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{cust.accountHolderName || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Bank Name</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{cust.bankName || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Account Number</p>
+                          <p className="font-bold text-slate-800 mt-0.5 font-mono">{cust.accountNumber || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">IFSC Code</p>
+                          <p className="font-bold text-slate-800 mt-0.5 font-mono">{cust.ifscCode || 'N/A'}</p>
+                        </div>
+                        <div className="col-span-2">
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Notes</p>
+                          <p className="font-semibold text-slate-700 mt-0.5">{cust.notes || 'N/A'}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider mb-3">
+                      Sales Invoices ({custInvoices.length})
+                    </h4>
+                    <div className="border border-slate-200 rounded-2xl overflow-hidden">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase">
+                          <tr>
+                            <th className="py-3 px-4">Invoice #</th>
+                            <th className="py-3 px-4">Date</th>
+                            <th className="py-3 px-4">Total</th>
+                            <th className="py-3 px-4">Paid</th>
+                            <th className="py-3 px-4">Due</th>
+                            <th className="py-3 px-4">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {custInvoices.length === 0 ? (
+                            <tr>
+                              <td colSpan="6" className="py-6 text-center text-slate-400">No sales invoices recorded for this customer.</td>
+                            </tr>
+                          ) : (
+                            custInvoices.map((inv) => (
+                              <tr key={inv._id} className="hover:bg-slate-50">
+                                <td className="py-3 px-4 font-bold text-blue-700">{inv.invoiceNumber}</td>
+                                <td className="py-3 px-4 text-slate-600">
+                                  {new Date(inv.invoiceDate || inv.createdAt).toLocaleDateString()}
+                                </td>
+                                <td className="py-3 px-4 font-bold text-slate-800">{(inv.totalAmount || 0).toLocaleString()}</td>
+                                <td className="py-3 px-4 text-emerald-700 font-semibold">{(inv.amountPaid || 0).toLocaleString()}</td>
+                                <td className="py-3 px-4 text-red-600 font-semibold">{(inv.amountDue || 0).toLocaleString()}</td>
+                                <td className="py-3 px-4">
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                                    {inv.paymentStatus}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {custQuotations.length > 0 && (
+                    <div>
+                      <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider mb-3">
+                        Quotations ({custQuotations.length})
+                      </h4>
+                      <div className="border border-slate-200 rounded-2xl overflow-hidden">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase">
+                            <tr>
+                              <th className="py-3 px-4">Quotation #</th>
+                              <th className="py-3 px-4">Date</th>
+                              <th className="py-3 px-4">Grand Total</th>
+                              <th className="py-3 px-4">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {custQuotations.map((q) => (
+                              <tr key={q._id} className="hover:bg-slate-50">
+                                <td className="py-3 px-4 font-bold text-slate-800">{q.quotationNumber}</td>
+                                <td className="py-3 px-4 text-slate-600">
+                                  {new Date(q.date || q.createdAt).toLocaleDateString()}
+                                </td>
+                                <td className="py-3 px-4 font-bold text-slate-800">{(q.grandTotal || 0).toLocaleString()}</td>
+                                <td className="py-3 px-4 text-slate-600">{q.status || 'Draft'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         );

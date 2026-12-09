@@ -7,6 +7,10 @@ const saleInvoiceSchema = new mongoose.Schema(
       required: true,
       unique: true,
     },
+    customer: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Customer',
+    },
     // Inline Customer Details
     customerName: {
       type: String,
