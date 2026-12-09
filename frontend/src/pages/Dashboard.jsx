@@ -424,7 +424,7 @@ const Dashboard = () => {
                       </div>
                       <div>
                         <p className="font-extrabold text-slate-800">{tx.title}</p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">{tx.date.toLocaleDateString()}</p>
+                        <p className="text-[10px] text-slate-400 mt-0.5">{tx.date ? new Date(tx.date).toLocaleDateString() : '—'}</p>
                       </div>
                     </td>
                     <td className="py-3.5 px-4 font-semibold text-slate-600">

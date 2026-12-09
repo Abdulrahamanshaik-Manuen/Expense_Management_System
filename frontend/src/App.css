@@ -94,3 +94,8 @@ html, body, #root {
   min-width: 640px;
 }
 
+/* Disable textarea resize drag handles globally */
+textarea {
+  resize: none;
+}
+

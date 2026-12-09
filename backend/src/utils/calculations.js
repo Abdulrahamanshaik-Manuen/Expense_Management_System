@@ -420,34 +420,83 @@ export function computeDashboardData({
   const expenseData = Object.keys(categoryMap).map((name) => ({ name, value: categoryMap[name] }));
 
   const now = new Date();
-  const months = [];
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+  const buildMonthBucket = (year, monthIndex) => {
+    const d = new Date(year, monthIndex, 1);
     const monthName = d.toLocaleString('default', { month: 'short' });
-    const year = d.getFullYear();
-    months.push({
+    return {
       month: `${monthName} ${year.toString().slice(-2)}`,
       year,
-      monthIndex: d.getMonth(),
+      monthIndex,
       Sales: 0,
       Expenses: 0,
-    });
+    };
+  };
+
+  let startMonth = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+  let endMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  if (timePeriod === 'This Year') {
+    startMonth = new Date(now.getFullYear(), 0, 1);
+  } else if (timePeriod === 'This Quarter') {
+    const qStart = Math.floor(now.getMonth() / 3) * 3;
+    startMonth = new Date(now.getFullYear(), qStart, 1);
+    endMonth = new Date(now.getFullYear(), qStart + 2, 1);
+  } else if (timePeriod === 'All Time') {
+    const allDates = [
+      ...filteredInvoices.map((inv) => new Date(inv.invoiceDate || inv.createdAt)),
+      ...filteredExpenses.map((exp) => new Date(exp.date || exp.createdAt)),
+      ...filteredPurchases.map((pr) => new Date(pr.purchaseDate || pr.createdAt)),
+    ].filter((d) => !isNaN(d.getTime()));
+
+    if (allDates.length > 0) {
+      const minDate = new Date(Math.min(...allDates));
+      const maxDate = new Date(Math.max(...allDates));
+      const minMonth = new Date(minDate.getFullYear(), minDate.getMonth(), 1);
+      const maxMonth = new Date(maxDate.getFullYear(), maxDate.getMonth(), 1);
+      if (maxMonth > endMonth) endMonth = maxMonth;
+      startMonth = minMonth < startMonth ? minMonth : startMonth;
+    }
   }
 
-  companyInvoices.forEach((inv) => {
-    const dateVal = inv.invoiceDate || inv.createdAt;
-    if (!dateVal) return;
+  const months = [];
+  const cursor = new Date(startMonth);
+  let bucketCount = 0;
+  while (cursor <= endMonth && bucketCount < 120) {
+    months.push(buildMonthBucket(cursor.getFullYear(), cursor.getMonth()));
+    cursor.setMonth(cursor.getMonth() + 1);
+    bucketCount++;
+  }
+
+  const chartInvoices = timePeriod === 'All Time' || timePeriod === 'This Year' || timePeriod === 'This Quarter'
+    ? filteredInvoices
+    : companyInvoices;
+  const chartExpenses = timePeriod === 'All Time' || timePeriod === 'This Year' || timePeriod === 'This Quarter'
+    ? filteredExpenses
+    : companyExpenses;
+  const chartPurchases = timePeriod === 'All Time' || timePeriod === 'This Year' || timePeriod === 'This Quarter'
+    ? filteredPurchases
+    : companyPurchases;
+
+  const findMonthBucket = (dateVal) => {
+    if (!dateVal) return null;
     const d = new Date(dateVal);
-    const bucket = months.find((m) => m.monthIndex === d.getMonth() && m.year === d.getFullYear());
+    if (isNaN(d.getTime())) return null;
+    return months.find((m) => m.monthIndex === d.getMonth() && m.year === d.getFullYear()) || null;
+  };
+
+  chartInvoices.forEach((inv) => {
+    const bucket = findMonthBucket(inv.invoiceDate || inv.createdAt);
     if (bucket) bucket.Sales += inv.totalAmount || 0;
   });
 
-  companyExpenses.forEach((exp) => {
-    const dateVal = exp.date || exp.createdAt;
-    if (!dateVal) return;
-    const d = new Date(dateVal);
-    const bucket = months.find((m) => m.monthIndex === d.getMonth() && m.year === d.getFullYear());
+  chartExpenses.forEach((exp) => {
+    const bucket = findMonthBucket(exp.date || exp.createdAt);
     if (bucket) bucket.Expenses += exp.amount || 0;
+  });
+
+  chartPurchases.forEach((pr) => {
+    const bucket = findMonthBucket(pr.purchaseDate || pr.createdAt);
+    if (bucket) bucket.Expenses += pr.grandTotal || pr.totalAmount || 0;
   });
 
   const cashFlowData = months.map(({ month, Sales, Expenses }) => ({ month, Sales, Expenses }));
@@ -853,5 +902,76 @@ export function computeReportsData({
     purchaseMetrics: { total: purchaseTotal, paid: purchasePaid, remaining: purchaseRemaining },
     filteredInvoices,
     salesMetrics: { total: salesTotal, tax: salesTax, net: salesNet },
+  };
+}
+
+/**
+ * Aggregate full profile KPIs and transaction records for a single Vendor.
+ */
+export function computeVendorDetailsSummary({
+  vendor,
+  purchaseEntries = [],
+  purchaseOrders = [],
+  supplierLedger = [],
+  expenses = [],
+  companyId = '',
+}) {
+  const vendorNameLower = (vendor?.name || '').trim().toLowerCase();
+
+  const filteredEntries = purchaseEntries
+    .filter((entry) => matchesCompany(entry, companyId))
+    .map((entry) => {
+      const plain = typeof entry.toObject === 'function' ? entry.toObject() : { ...entry };
+      plain.amountInWords = priceToWords(plain.grandTotal || plain.totalAmount || 0);
+      return plain;
+    });
+
+  const filteredOrders = purchaseOrders
+    .filter((po) => matchesCompany(po, companyId))
+    .map((po) => {
+      const plain = typeof po.toObject === 'function' ? po.toObject() : { ...po };
+      plain.amountInWords = priceToWords(plain.totalAmount || 0);
+      return plain;
+    });
+
+  const filteredExpenses = expenses
+    .filter((exp) => matchesCompany(exp, companyId))
+    .filter((exp) => vendorNameLower && (exp.paidTo || '').trim().toLowerCase() === vendorNameLower)
+    .map((exp) => {
+      const plain = typeof exp.toObject === 'function' ? exp.toObject() : { ...exp };
+      plain.amountInWords = priceToWords(plain.amount || 0);
+      return plain;
+    });
+
+  const entryIds = new Set(filteredEntries.map((e) => String(e._id)));
+  const filteredLedger = companyId
+    ? supplierLedger.filter((item) => !item.purchaseEntry || entryIds.has(String(item.purchaseEntry?._id || item.purchaseEntry)))
+    : supplierLedger;
+
+  const totalBilled = filteredEntries.reduce((sum, e) => sum + (e.grandTotal || e.totalAmount || 0), 0);
+  const totalPaid = filteredEntries.reduce((sum, e) => sum + (e.amountPaid || 0), 0);
+  const totalDue = filteredEntries.reduce((sum, e) => sum + (e.amountDue || 0), 0);
+  const totalExpensePaidToVendor = filteredExpenses.reduce((sum, e) => sum + (e.amount || 0), 0);
+  const ledgerBalance = filteredLedger.length > 0
+    ? (filteredLedger[filteredLedger.length - 1]?.balance ?? totalDue)
+    : totalDue;
+
+  return {
+    vendor,
+    summary: {
+      totalBilled,
+      totalPaid,
+      totalDue,
+      ledgerBalance,
+      totalExpensePaidToVendor,
+      purchaseEntryCount: filteredEntries.length,
+      purchaseOrderCount: filteredOrders.length,
+      expenseCount: filteredExpenses.length,
+      totalTransactions: filteredEntries.length + filteredOrders.length + filteredExpenses.length,
+    },
+    purchaseEntries: filteredEntries,
+    purchaseOrders: filteredOrders,
+    supplierLedger: filteredLedger,
+    expenses: filteredExpenses,
   };
 }

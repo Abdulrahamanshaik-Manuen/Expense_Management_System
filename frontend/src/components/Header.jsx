@@ -26,6 +26,7 @@ const Header = ({ onToggleMobileMenu }) => {
       } else if (res.data.length > 0) {
         localStorage.setItem('selectedCompanyId', res.data[0]._id);
         setSelectedCompanyId(res.data[0]._id);
+        window.dispatchEvent(new Event('company-changed'));
       }
     } catch (err) {
       console.error('Failed to fetch companies in header:', err);

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import API, { resolveAssetUrl } from '../services/api';
+import { showAlert, showConfirm } from '../components/ModalDialog';
 import {
   Plus,
   Trash,
@@ -13,8 +14,82 @@ import {
   Download,
   FileSpreadsheet,
   Edit,
-  Loader2
+  Loader2,
+  ChevronDown
 } from 'lucide-react';
+
+const DEFAULT_PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Bank Transfer', 'Other'];
+
+const EditableSelect = ({ name, value, onChange, options, placeholder, required }) => {
+  const [open, setOpen] = useState(false);
+  const [typing, setTyping] = useState(false);
+
+  const trimmed = (value || '').trim().toLowerCase();
+  const filteredOptions = typing && trimmed
+    ? options.filter((opt) => opt.toLowerCase().includes(trimmed))
+    : options;
+  const visibleOptions = filteredOptions.length > 0 ? filteredOptions : options;
+
+  return (
+    <div className="relative">
+      <input
+        type="text"
+        name={name}
+        required={required}
+        value={value}
+        placeholder={placeholder}
+        autoComplete="off"
+        onFocus={() => {
+          setTyping(false);
+          setOpen(true);
+        }}
+        onClick={() => {
+          setTyping(false);
+          setOpen(true);
+        }}
+        onBlur={() => setOpen(false)}
+        onChange={(e) => {
+          setTyping(true);
+          setOpen(true);
+          onChange(e.target.value);
+        }}
+        className="w-full h-10 bg-white border border-slate-200 rounded-xl pl-3.5 pr-8 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors"
+      />
+      <button
+        type="button"
+        tabIndex={-1}
+        onMouseDown={(e) => {
+          e.preventDefault();
+          setTyping(false);
+          setOpen((prev) => !prev);
+        }}
+        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 cursor-pointer"
+        aria-label={`Toggle ${name} options`}
+      >
+        <ChevronDown size={15} />
+      </button>
+      {open && visibleOptions.length > 0 && (
+        <ul className="absolute z-50 mt-1 w-full max-h-44 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg py-1 text-xs text-slate-800">
+          {visibleOptions.map((opt) => (
+            <li
+              key={opt}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onChange(opt);
+                setTyping(false);
+                setOpen(false);
+              }}
+              className={`px-3.5 py-2 cursor-pointer hover:bg-blue-50 hover:text-blue-700 transition-colors ${opt === value ? 'bg-blue-50/70 font-bold text-blue-700' : ''
+                }`}
+            >
+              {opt}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
 
 const Expenses = () => {
   const fileInputRef = useRef(null);
@@ -100,7 +175,7 @@ const Expenses = () => {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.error('Expense voucher download failed:', err);
-      alert('Failed to download Expense Voucher PDF.');
+      showAlert('Failed to download Expense Voucher PDF.');
     } finally {
       setDownloadingExpId(null);
     }
@@ -118,7 +193,7 @@ const Expenses = () => {
     amount: '',
     category: '',
     date: new Date().toISOString().slice(0, 10),
-    paymentMethod: 'Cash',
+    paymentMethod: '',
     paidTo: '',
     notes: '',
     paymentStatus: 'Pending',
@@ -150,9 +225,6 @@ const Expenses = () => {
       setExpenses(expRes.data);
       setCategories(catRes.data);
       setCompanyProfiles(settingsRes.data);
-      if (catRes.data.length > 0 && !expenseForm.category) {
-        setExpenseForm(prev => ({ ...prev, category: catRes.data[0]._id }));
-      }
       if (settingsRes.data.length > 0) {
         const activeId = localStorage.getItem('selectedCompanyId') || settingsRes.data[0]._id;
         setExpenseForm(prev => ({ ...prev, companyId: activeId }));
@@ -180,9 +252,9 @@ const Expenses = () => {
     setExpenseForm({
       title: exp.title || '',
       amount: exp.amount || '',
-      category: exp.category?._id || exp.category || '',
+      category: exp.category?.name || '',
       date: exp.date ? new Date(exp.date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
-      paymentMethod: exp.paymentMethod || 'Cash',
+      paymentMethod: exp.paymentMethod || '',
       paidTo: exp.paidTo || '',
       notes: exp.notes || '',
       paymentStatus: exp.paymentStatus || 'Pending',
@@ -199,9 +271,9 @@ const Expenses = () => {
     setExpenseForm({
       title: '',
       amount: '',
-      category: categories[0]?._id || '',
+      category: '',
       date: new Date().toISOString().slice(0, 10),
-      paymentMethod: 'Cash',
+      paymentMethod: '',
       paidTo: '',
       notes: '',
       paymentStatus: 'Pending',
@@ -215,8 +287,12 @@ const Expenses = () => {
     e.preventDefault();
     setErrorMsg('');
 
-    if (!expenseForm.category) {
-      setErrorMsg('Please select a category or create one first.');
+    if (!expenseForm.category || !expenseForm.category.trim()) {
+      setErrorMsg('Please select or enter a category.');
+      return;
+    }
+    if (!expenseForm.paymentMethod || !expenseForm.paymentMethod.trim()) {
+      setErrorMsg('Please select or enter a payment method.');
       return;
     }
 
@@ -252,9 +328,9 @@ const Expenses = () => {
       setExpenseForm({
         title: '',
         amount: '',
-        category: categories[0]?._id || '',
+        category: '',
         date: new Date().toISOString().slice(0, 10),
-        paymentMethod: 'Cash',
+        paymentMethod: '',
         paidTo: '',
         notes: '',
         paymentStatus: 'Pending',
@@ -282,18 +358,24 @@ const Expenses = () => {
       setCategoryDesc('');
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Error creating category.');
+      showAlert(err.response?.data?.message || 'Error creating category.');
     }
   };
 
   // Delete Category
   const handleDeleteCategory = async (catId) => {
-    if (!window.confirm('Are you sure you want to delete this category?')) return;
+    const confirmed = await showConfirm({
+      title: 'Delete Category',
+      message: 'Are you sure you want to delete this category?',
+      confirmText: 'Delete',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await API.delete(`/expense-categories/${catId}`);
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Error deleting category.');
+      showAlert(err.response?.data?.message || 'Error deleting category.');
     }
   };
 
@@ -303,7 +385,7 @@ const Expenses = () => {
       await API.put(`/expenses/${expId}/status`, { status: statusVal });
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Approval state toggle failed.');
+      showAlert(err.response?.data?.message || 'Approval state toggle failed.');
     }
   };
 
@@ -314,18 +396,24 @@ const Expenses = () => {
       await API.put(`/expenses/${expId}/payment`, { paymentStatus: nextStatus });
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Payment state toggle failed.');
+      showAlert(err.response?.data?.message || 'Payment state toggle failed.');
     }
   };
 
   // Delete Expense
   const handleDeleteExpense = async (expId) => {
-    if (!window.confirm('Delete this expense permanently?')) return;
+    const confirmed = await showConfirm({
+      title: 'Delete Expense',
+      message: 'Delete this expense permanently?',
+      confirmText: 'Delete',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await API.delete(`/expenses/${expId}`);
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Deletion failed.');
+      showAlert(err.response?.data?.message || 'Deletion failed.');
     }
   };
 
@@ -359,8 +447,12 @@ const Expenses = () => {
         {activeTab === 'entries' && (
           <button
             onClick={() => {
+              setIsEditing(false);
+              setEditingId(null);
               setExpenseForm(prev => ({
                 ...prev,
+                category: '',
+                paymentMethod: '',
                 companyId: localStorage.getItem('selectedCompanyId') || companyProfiles[0]?._id || ''
               }));
               setShowAddExpense(true);
@@ -588,7 +680,7 @@ const Expenses = () => {
                   value={categoryDesc}
                   onChange={(e) => setCategoryDesc(e.target.value)}
                   rows="3"
-                  className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm focus:outline-none focus:border-blue-500 transition-colors"
+                  className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-slate-800 text-sm focus:outline-none focus:border-blue-500 transition-colors resize-none"
                   placeholder="Allocate operational notes..."
                 ></textarea>
               </div>
@@ -684,17 +776,14 @@ const Expenses = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Select Category</label>
-                  <select
+                  <EditableSelect
                     name="category"
                     required
                     value={expenseForm.category}
-                    onChange={handleExpenseChange}
-                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors cursor-pointer"
-                  >
-                    {categories.map((cat) => (
-                      <option key={cat._id} value={cat._id}>{cat.name}</option>
-                    ))}
-                  </select>
+                    onChange={(val) => setExpenseForm(prev => ({ ...prev, category: val }))}
+                    options={categories.map((cat) => cat.name)}
+                    placeholder="Select or enter category"
+                  />
                 </div>
 
                 <div>
@@ -713,18 +802,19 @@ const Expenses = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Payment Type Method</label>
-                  <select
+                  <EditableSelect
                     name="paymentMethod"
+                    required
                     value={expenseForm.paymentMethod}
-                    onChange={handleExpenseChange}
-                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors cursor-pointer"
-                  >
-                    <option value="Cash">Cash</option>
-                    <option value="Card">Card</option>
-                    <option value="UPI">UPI</option>
-                    <option value="Bank Transfer">Bank Transfer</option>
-                    <option value="Other">Other</option>
-                  </select>
+                    onChange={(val) => setExpenseForm(prev => ({ ...prev, paymentMethod: val }))}
+                    options={[
+                      ...new Set([
+                        ...DEFAULT_PAYMENT_METHODS,
+                        ...expenses.map((exp) => exp.paymentMethod).filter(Boolean),
+                      ]),
+                    ]}
+                    placeholder="Select or enter payment method"
+                  />
                 </div>
 
                 <div>
@@ -767,7 +857,7 @@ const Expenses = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Direct Payment Status</label>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Payment Status</label>
                   <select
                     name="paymentStatus"
                     value={expenseForm.paymentStatus}
@@ -887,10 +977,7 @@ const Expenses = () => {
 
               {/* Header info */}
               <div className="pb-6 mb-6 border-b border-slate-200">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="w-2.5 h-2.5 bg-blue-500 rounded-full animate-pulse"></span>
-                  <span className="text-[10px] font-bold text-blue-600 uppercase tracking-widest">OFFICIAL CORPORATE PAYMENT VOUCHER PREVIEW</span>
-                </div>
+
                 <h3 className="text-xl font-black text-slate-900 flex items-center gap-2">
                   <FileText size={20} className="text-blue-600" />
                   Debit Voucher Viewer
@@ -906,17 +993,17 @@ const Expenses = () => {
                   <div className="flex items-center gap-3">
                     {activeCompany.logoSquareUrl ? (
                       <div className="flex items-center gap-3">
-                        <img 
-                          src={resolveAssetUrl(activeCompany.logoSquareUrl)} 
-                          alt="Company Logo" 
-                          className="w-20 h-20 object-contain" 
+                        <img
+                          src={resolveAssetUrl(activeCompany.logoSquareUrl)}
+                          alt="Company Logo"
+                          className="w-20 h-20 object-contain"
                           onError={(e) => { e.target.style.display = 'none'; }}
                         />
                         {activeCompany.logoUrl ? (
-                          <img 
-                            src={resolveAssetUrl(activeCompany.logoUrl)} 
-                            alt="Brand Logo" 
-                            className="h-20 object-contain" 
+                          <img
+                            src={resolveAssetUrl(activeCompany.logoUrl)}
+                            alt="Brand Logo"
+                            className="h-20 object-contain"
                             onError={(e) => { e.target.style.display = 'none'; }}
                           />
                         ) : (
@@ -932,10 +1019,10 @@ const Expenses = () => {
                         )}
                       </div>
                     ) : activeCompany.logoUrl ? (
-                      <img 
-                        src={resolveAssetUrl(activeCompany.logoUrl)} 
-                        alt="Brand Logo" 
-                        className="h-20 object-contain" 
+                      <img
+                        src={resolveAssetUrl(activeCompany.logoUrl)}
+                        alt="Brand Logo"
+                        className="h-20 object-contain"
                         onError={(e) => { e.target.style.display = 'none'; }}
                       />
                     ) : (

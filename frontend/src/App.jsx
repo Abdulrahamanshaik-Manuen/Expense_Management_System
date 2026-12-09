@@ -6,6 +6,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 
 // Pages
 import LoginPage from './pages/LoginPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import Dashboard from './pages/Dashboard';
 import Expenses from './pages/Expenses';
 import Purchases from './pages/Purchases';
@@ -15,6 +16,7 @@ import Reports from './pages/Reports';
 import Analytics from './pages/Analytics';
 import Company from './pages/Company';
 import { applyTheme } from './utils/theme.js';
+import { ModalDialogProvider } from './components/ModalDialog';
 
 // Layout wrapper
 const Layout = () => {
@@ -53,10 +55,12 @@ function App() {
   }, []);
 
   return (
-    <Router>
+    <ModalDialogProvider>
+      <Router>
       <Routes>
-        {/* Auth Route */}
+        {/* Auth Routes */}
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
 
         {/* Guarded Workspace Routes */}
         <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
@@ -76,6 +80,7 @@ function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Router>
+    </ModalDialogProvider>
   );
 }
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import API, { resolveAssetUrl } from '../services/api';
+import { showAlert, showConfirm } from '../components/ModalDialog';
 import {
   Plus,
   Trash,
@@ -27,6 +28,39 @@ import {
   BookOpen,
   Download
 } from 'lucide-react';
+
+const VENDOR_CERTIFICATIONS = [
+  { key: 'gstCertificate', urlKey: 'gstCertificateUrl', label: 'GST Registration Certificate' },
+  { key: 'panCard', urlKey: 'panCardUrl', label: 'PAN Card' },
+  { key: 'incorporationProof', urlKey: 'incorporationProofUrl', label: 'Incorporation / Business Proof' },
+  { key: 'msmeCertificate', urlKey: 'msmeCertificateUrl', label: 'MSME / Udyam Certificate' },
+];
+
+const EMPTY_VENDOR_FORM = {
+  name: '',
+  category: '',
+  contactPerson: '',
+  email: '',
+  phone: '',
+  address: '',
+  country: '',
+  state: '',
+  city: '',
+  pincode: '',
+  gstNumber: '',
+  paymentTerms: '',
+  bankName: '',
+  accountNumber: '',
+  ifscCode: '',
+  accountHolderName: '',
+};
+
+const EMPTY_VENDOR_CERTS = {
+  gstCertificate: null,
+  panCard: null,
+  incorporationProof: null,
+  msmeCertificate: null,
+};
 
 const Purchases = () => {
   const invoiceFileInput = useRef(null);
@@ -110,14 +144,20 @@ const Purchases = () => {
       ]);
       filename = `Purchase_Orders_Report_${filterMonth === 'All' ? 'All_Months' : 'Month_' + filterMonth}_${filterYear === 'All' ? 'All_Years' : filterYear}.csv`;
     } else if (activeTab === 'vendors') {
-      headers = ['Supplier Name', 'Payment Terms', 'Contact Person', 'Email', 'Phone', 'GSTIN', 'Invoices List'];
+      headers = ['Supplier Name', 'Category', 'Payment Terms', 'Contact Person', 'Email', 'Phone', 'GSTIN', 'Address', 'City', 'State', 'Country', 'Pincode', 'Invoices List'];
       rows = filteredVendors.map(ven => [
         ven.name,
+        ven.category || 'N/A',
         ven.paymentTerms,
         ven.contactPerson || 'N/A',
         ven.email,
         ven.phone || 'N/A',
         ven.gstNumber || 'N/A',
+        ven.address || 'N/A',
+        ven.city || 'N/A',
+        ven.state || 'N/A',
+        ven.country || 'N/A',
+        ven.pincode || 'N/A',
         getVendorInvoices(ven._id)
       ]);
       filename = `Suppliers_Registry_Report_${filterMonth === 'All' ? 'All_Months' : 'Month_' + filterMonth}_${filterYear === 'All' ? 'All_Years' : filterYear}.csv`;
@@ -158,6 +198,11 @@ const Purchases = () => {
   const [ledgerData, setLedgerData] = useState([]);
   const [ledgerLoading, setLedgerLoading] = useState(false);
 
+  // Full Vendor Details & Transactions Modal State
+  const [showVendorDetailsModal, setShowVendorDetailsModal] = useState(false);
+  const [vendorDetailsData, setVendorDetailsData] = useState(null);
+  const [vendorDetailsLoading, setVendorDetailsLoading] = useState(false);
+
   // Edit states for Purchase Entries
   const [isEditingEntry, setIsEditingEntry] = useState(false);
   const [editingEntryId, setEditingEntryId] = useState(null);
@@ -167,19 +212,8 @@ const Purchases = () => {
   const [editingOrderId, setEditingOrderId] = useState(null);
 
   // 2. Vendor Form State
-  const [vendorForm, setVendorForm] = useState({
-    name: '',
-    contactPerson: '',
-    email: '',
-    phone: '',
-    address: '',
-    gstNumber: '',
-    paymentTerms: 'Net 30',
-    bankName: '',
-    accountNumber: '',
-    ifscCode: '',
-    accountHolderName: '',
-  });
+  const [vendorForm, setVendorForm] = useState(EMPTY_VENDOR_FORM);
+  const [vendorCertFiles, setVendorCertFiles] = useState(EMPTY_VENDOR_CERTS);
 
   // 3. Purchase Order Form State
   const [poForm, setPoForm] = useState({
@@ -287,7 +321,7 @@ const Purchases = () => {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.error('PO download failed:', err);
-      alert('Failed to download Purchase Order PDF.');
+      showAlert('Failed to download Purchase Order PDF.');
     } finally {
       setDownloadingPoId(null);
     }
@@ -310,7 +344,7 @@ const Purchases = () => {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.error('Voucher PDF download failed:', err);
-      alert('Failed to download Purchase Voucher PDF.');
+      showAlert('Failed to download Purchase Voucher PDF.');
     } finally {
       setDownloadingPvId(null);
     }
@@ -320,24 +354,25 @@ const Purchases = () => {
   const handleVendorSubmit = async (e) => {
     e.preventDefault();
     try {
-      await API.post('/vendors', vendorForm);
-      setVendorForm({
-        name: '',
-        contactPerson: '',
-        email: '',
-        phone: '',
-        address: '',
-        gstNumber: '',
-        paymentTerms: 'Net 30',
-        bankName: '',
-        accountNumber: '',
-        ifscCode: '',
-        accountHolderName: '',
+      const data = new FormData();
+      Object.entries(vendorForm).forEach(([key, val]) => {
+        data.append(key, val ?? '');
       });
+      VENDOR_CERTIFICATIONS.forEach(({ key }) => {
+        if (vendorCertFiles[key]) {
+          data.append(key, vendorCertFiles[key]);
+        }
+      });
+
+      await API.post('/vendors', data, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setVendorForm(EMPTY_VENDOR_FORM);
+      setVendorCertFiles(EMPTY_VENDOR_CERTS);
       setShowAddVendor(false);
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Error creating supplier.');
+      showAlert(err.response?.data?.message || 'Error creating supplier.');
     }
   };
 
@@ -381,7 +416,7 @@ const Purchases = () => {
       setShowAddOrder(false);
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Error processing PO.');
+      showAlert(err.response?.data?.message || 'Error processing PO.');
     } finally {
       setLoading(false);
     }
@@ -407,13 +442,19 @@ const Purchases = () => {
   };
 
   const handleDeleteOrder = async (poId) => {
-    if (!window.confirm('Are you sure you want to delete this Purchase Order permanently?')) return;
+    const confirmed = await showConfirm({
+      title: 'Delete Purchase Order',
+      message: 'Are you sure you want to delete this Purchase Order permanently?',
+      confirmText: 'Delete',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       setLoading(true);
       await API.delete(`/purchase-orders/${poId}`);
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Error deleting Purchase Order.');
+      showAlert(err.response?.data?.message || 'Error deleting Purchase Order.');
     } finally {
       setLoading(false);
     }
@@ -640,7 +681,7 @@ const Purchases = () => {
       setShowAddEntry(false);
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Error processing purchase entry.');
+      showAlert(err.response?.data?.message || 'Error processing purchase entry.');
     } finally {
       setLoading(false);
     }
@@ -694,15 +735,56 @@ const Purchases = () => {
 
   // Delete entry trigger
   const handleDeleteEntry = async (entryId) => {
-    if (!window.confirm('Are you sure you want to delete this purchase entry? This will reverse all supplier ledger and double-entry accounts journal entries.')) return;
+    const confirmed = await showConfirm({
+      title: 'Delete Purchase Entry',
+      message: 'Are you sure you want to delete this purchase entry? This will reverse all supplier ledger and double-entry accounts journal entries.',
+      confirmText: 'Delete',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       setLoading(true);
       await API.delete(`/purchase-entries/${entryId}`);
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete purchase entry.');
+      showAlert(err.response?.data?.message || 'Failed to delete purchase entry.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Fetch Full Vendor Profile & Transaction Details
+  const openVendorDetails = async (vendor) => {
+    setVendorDetailsData({
+      vendor,
+      summary: {
+        totalBilled: 0,
+        totalPaid: 0,
+        totalDue: 0,
+        ledgerBalance: 0,
+        totalExpensePaidToVendor: 0,
+        purchaseEntryCount: 0,
+        purchaseOrderCount: 0,
+        expenseCount: 0,
+        totalTransactions: 0,
+      },
+      purchaseEntries: [],
+      purchaseOrders: [],
+      supplierLedger: [],
+      expenses: [],
+    });
+    setVendorDetailsLoading(true);
+    setShowVendorDetailsModal(true);
+    try {
+      const res = await API.get(`/vendors/${vendor._id}/details`, {
+        params: { companyId: activeCompanyId || undefined },
+      });
+      setVendorDetailsData(res.data);
+    } catch (err) {
+      console.error(err);
+      showAlert(err.response?.data?.message || 'Failed to load vendor details.');
+    } finally {
+      setVendorDetailsLoading(false);
     }
   };
 
@@ -716,7 +798,7 @@ const Purchases = () => {
       setLedgerData(res.data);
     } catch (err) {
       console.error(err);
-      alert('Failed to load supplier audit ledger transactions statement.');
+      showAlert('Failed to load supplier audit ledger transactions statement.');
     } finally {
       setLedgerLoading(false);
     }
@@ -1046,15 +1128,38 @@ const Purchases = () => {
                       <div>
                         <div className="flex items-center justify-between mb-3 border-b border-slate-200 pb-2">
                           <h5 className="font-bold text-xs text-slate-800 truncate pr-2">{ven.name}</h5>
-                          <span className="text-[9px] font-extrabold bg-blue-50 text-blue-700 px-2 py-0.5 rounded border border-blue-200 whitespace-nowrap">
-                            {ven.paymentTerms}
-                          </span>
                         </div>
                         <div className="space-y-2 text-[10px] text-slate-655">
+                          {ven.category && <p><span className="font-bold text-slate-400">Category:</span> {ven.category}</p>}
                           <p><span className="font-bold text-slate-400">Contact:</span> {ven.contactPerson || 'N/A'}</p>
                           <p><span className="font-bold text-slate-400">Email:</span> {ven.email}</p>
                           {ven.phone && <p><span className="font-bold text-slate-400">Phone:</span> {ven.phone}</p>}
                           {ven.gstNumber && <p><span className="font-bold text-slate-400">GSTIN:</span> {ven.gstNumber}</p>}
+                          {(ven.address || ven.city || ven.state || ven.pincode || ven.country) && (
+                            <p>
+                              <span className="font-bold text-slate-400">Address:</span>{' '}
+                              {[ven.address, ven.city, ven.state, ven.pincode, ven.country].filter(Boolean).join(', ')}
+                            </p>
+                          )}
+
+                          {VENDOR_CERTIFICATIONS.some((cert) => ven[cert.urlKey]) && (
+                            <div className="pt-1.5">
+                              <span className="font-bold text-slate-400 block mb-1">Certifications:</span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {VENDOR_CERTIFICATIONS.filter((cert) => ven[cert.urlKey]).map((cert) => (
+                                  <button
+                                    key={cert.key}
+                                    type="button"
+                                    onClick={() => handleViewDocument(ven[cert.urlKey], `${ven.name} — ${cert.label}`)}
+                                    className="inline-flex items-center gap-1 text-[9px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
+                                  >
+                                    <FileCheck size={10} />
+                                    {cert.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
 
                           {ven.bankName && (
                             <div className="bg-slate-100 p-2.5 rounded-xl border border-slate-200 mt-2.5 space-y-0.5 text-[9px] text-slate-700 leading-normal">
@@ -1069,7 +1174,15 @@ const Purchases = () => {
                         </div>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-end">
+                      <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openVendorDetails(ven)}
+                          className="inline-flex items-center gap-1 bg-white hover:bg-blue-50 border border-slate-250 hover:border-blue-300 text-slate-700 hover:text-blue-700 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm"
+                        >
+                          <Eye size={12} className="text-blue-500" />
+                          View
+                        </button>
                         <button
                           onClick={() => openSupplierLedger(ven)}
                           className="inline-flex items-center gap-1 bg-white hover:bg-slate-100 border border-slate-250 text-slate-700 hover:text-slate-900 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm"
@@ -1093,13 +1206,16 @@ const Purchases = () => {
         <div className="fixed inset-0 bg-slate-955/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
           <form
             onSubmit={handleVendorSubmit}
-            className="w-full max-w-lg bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-slate-800 animate-scale-up"
+            className="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-slate-800 animate-scale-up"
           >
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
               <h3 className="text-base font-bold text-slate-800">Register Supplier Vendor</h3>
               <button
                 type="button"
-                onClick={() => setShowAddVendor(false)}
+                onClick={() => {
+                  setVendorCertFiles(EMPTY_VENDOR_CERTS);
+                  setShowAddVendor(false);
+                }}
                 className="text-slate-400 hover:text-slate-750 cursor-pointer p-1 rounded-lg hover:bg-slate-100 transition-colors"
               >
                 ✕
@@ -1130,6 +1246,18 @@ const Purchases = () => {
                     placeholder="Jane Smith"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Category</label>
+                <input
+                  type="text"
+                  required
+                  value={vendorForm.category}
+                  onChange={(e) => setVendorForm({ ...vendorForm, category: e.target.value })}
+                  className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors"
+                  placeholder="e.g. Hardware, Cloud Services, Office Supplies"
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -1174,10 +1302,11 @@ const Purchases = () => {
                     onChange={(e) => setVendorForm({ ...vendorForm, paymentTerms: e.target.value })}
                     className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
                   >
-                    <option value="COD">Cash</option>
-                    <option value="Net 15">Credit/Debit Card</option>
-                    <option value="Net 30">UPI</option>
-                    <option value="Net 60">Bank Transfer</option>
+                    <option value="">Select Payment Type</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Credit/Debit Card">Credit/Debit Card</option>
+                    <option value="UPI">UPI</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
                   </select>
                 </div>
               </div>
@@ -1189,8 +1318,78 @@ const Purchases = () => {
                   value={vendorForm.address}
                   onChange={(e) => setVendorForm({ ...vendorForm, address: e.target.value })}
                   className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors"
-                  placeholder="Billing HQ Location"
+                  placeholder="Billing HQ / Street Address"
                 />
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Country</label>
+                  <input
+                    type="text"
+                    value={vendorForm.country}
+                    onChange={(e) => setVendorForm({ ...vendorForm, country: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors"
+                    placeholder="Country"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">State</label>
+                  <input
+                    type="text"
+                    value={vendorForm.state}
+                    onChange={(e) => setVendorForm({ ...vendorForm, state: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors"
+                    placeholder="State"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">City</label>
+                  <input
+                    type="text"
+                    value={vendorForm.city}
+                    onChange={(e) => setVendorForm({ ...vendorForm, city: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors"
+                    placeholder="City"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Pincode</label>
+                  <input
+                    type="text"
+                    value={vendorForm.pincode}
+                    onChange={(e) => setVendorForm({ ...vendorForm, pincode: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors"
+                    placeholder="Pincode"
+                  />
+                </div>
+              </div>
+
+              {/* Supplier Certifications Section */}
+              <div className="border-t border-slate-100 pt-4 mt-2">
+                <h4 className="text-[10px] font-extrabold text-blue-650 uppercase tracking-widest mb-3">Certifications (PDF, JPG, PNG)</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {VENDOR_CERTIFICATIONS.map(({ key, label }) => (
+                    <div key={key}>
+                      <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">{label}</label>
+                      <label className="flex items-center justify-between gap-2 w-full h-10 bg-slate-50 hover:bg-slate-100 border border-dashed border-slate-300 rounded-xl px-3 text-[11px] text-slate-600 cursor-pointer transition-colors">
+                        <span className="truncate font-medium">
+                          {vendorCertFiles[key] ? vendorCertFiles[key].name : 'Upload certificate'}
+                        </span>
+                        <FolderOpen size={14} className="text-blue-500 shrink-0" />
+                        <input
+                          type="file"
+                          accept=".pdf,.png,.jpg,.jpeg"
+                          onChange={(e) => setVendorCertFiles((prev) => ({
+                            ...prev,
+                            [key]: e.target.files?.[0] || null,
+                          }))}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               {/* Supplier Bank Details Section */}
@@ -1247,7 +1446,10 @@ const Purchases = () => {
             <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
               <button
                 type="button"
-                onClick={() => setShowAddVendor(false)}
+                onClick={() => {
+                  setVendorCertFiles(EMPTY_VENDOR_CERTS);
+                  setShowAddVendor(false);
+                }}
                 className="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-500 text-xs font-semibold cursor-pointer transition-all bg-white"
               >
                 Cancel
@@ -1269,602 +1471,600 @@ const Purchases = () => {
             onSubmit={handlePOSubmit}
             className="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-slate-800 animate-scale-up"
           >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
-          <h3 className="text-base font-bold text-slate-800">{isEditingOrder ? 'Edit Purchase Order' : 'Draft Purchase Order (PO)'}</h3>
-          <button
-            type="button"
-            onClick={closePoModal}
-            className="text-slate-400 hover:text-slate-700 cursor-pointer p-1 rounded-lg hover:bg-slate-100 transition-colors"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar bg-white">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-            <div>
-              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Select Supplier Vendor</label>
-              <select
-                required
-                value={poForm.vendor}
-                onChange={(e) => setPoForm({ ...poForm, vendor: e.target.value })}
-                className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
-              >
-                {vendors.map(ven => (
-                  <option key={ven._id} value={ven._id}>{ven.name}</option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Order Status</label>
-              <select
-                value={poForm.status || 'Draft'}
-                onChange={(e) => setPoForm({ ...poForm, status: e.target.value })}
-                className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
-              >
-                <option value="Draft">Draft</option>
-                <option value="Sent">Sent</option>
-                <option value="Cancelled">Cancelled</option>
-                <option value="Completed">Completed</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Purchase Items Lists</label>
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
+              <h3 className="text-base font-bold text-slate-800">{isEditingOrder ? 'Edit Purchase Order' : 'Draft Purchase Order (PO)'}</h3>
               <button
                 type="button"
-                onClick={addPoItem}
-                className="text-xs text-blue-600 hover:text-blue-505 font-bold cursor-pointer transition-colors"
+                onClick={closePoModal}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1 rounded-lg hover:bg-slate-100 transition-colors"
               >
-                + Add Item Row
+                ✕
               </button>
             </div>
 
-            <div className="space-y-3">
-              {poForm.items.map((item, index) => (
-                <div key={index} className="grid grid-cols-1 md:grid-cols-12 gap-3 bg-slate-50 border border-slate-200 p-4 rounded-xl relative">
-                  <div className="md:col-span-6">
-                    <input
-                      type="text"
-                      required
-                      value={item.name}
-                      onChange={(e) => updatePoItem(index, 'name', e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
-                      placeholder="Item name / specs"
-                    />
-                  </div>
-                  <div className="md:col-span-2">
-                    <input
-                      type="number"
-                      step="any"
-                      required
-                      value={item.quantity}
-                      onChange={(e) => updatePoItem(index, 'quantity', e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
-                      placeholder="Qty"
-                    />
-                  </div>
-                  <div className="md:col-span-2">
-                    <input
-                      type="number"
-                      step="any"
-                      required
-                      value={item.price}
-                      onChange={(e) => updatePoItem(index, 'price', e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
-                      placeholder="Price"
-                    />
-                  </div>
-                  <div className="md:col-span-2 flex items-center justify-between gap-2">
-                    <input
-                      type="number"
-                      step="any"
-                      value={item.taxRate}
-                      onChange={(e) => updatePoItem(index, 'taxRate', e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
-                      placeholder="GST %"
-                    />
-                    {poForm.items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removePoItem(index)}
-                        className="text-red-505 hover:text-red-650 font-semibold cursor-pointer"
+            <div className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar bg-white">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Select Supplier Vendor</label>
+                  <select
+                    required
+                    value={poForm.vendor}
+                    onChange={(e) => setPoForm({ ...poForm, vendor: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
+                  >
+                    {vendors.map(ven => (
+                      <option key={ven._id} value={ven._id}>{ven.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Order Status</label>
+                  <select
+                    value={poForm.status || 'Draft'}
+                    onChange={(e) => setPoForm({ ...poForm, status: e.target.value })}
+                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
+                  >
+                    <option value="Draft">Draft</option>
+                    <option value="Sent">Sent</option>
+                    <option value="Cancelled">Cancelled</option>
+                    <option value="Completed">Completed</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Purchase Items Lists</label>
+                  <button
+                    type="button"
+                    onClick={addPoItem}
+                    className="text-xs text-blue-600 hover:text-blue-505 font-bold cursor-pointer transition-colors"
+                  >
+                    + Add Item Row
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {poForm.items.map((item, index) => (
+                    <div key={index} className="grid grid-cols-1 md:grid-cols-12 gap-3 bg-slate-50 border border-slate-200 p-4 rounded-xl relative">
+                      <div className="md:col-span-6">
+                        <input
+                          type="text"
+                          required
+                          value={item.name}
+                          onChange={(e) => updatePoItem(index, 'name', e.target.value)}
+                          className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                          placeholder="Item name / specs"
+                        />
+                      </div>
+                      <div className="md:col-span-2">
+                        <input
+                          type="number"
+                          step="any"
+                          required
+                          value={item.quantity}
+                          onChange={(e) => updatePoItem(index, 'quantity', e.target.value)}
+                          className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                          placeholder="Qty"
+                        />
+                      </div>
+                      <div className="md:col-span-2">
+                        <input
+                          type="number"
+                          step="any"
+                          required
+                          value={item.price}
+                          onChange={(e) => updatePoItem(index, 'price', e.target.value)}
+                          className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                          placeholder="Price"
+                        />
+                      </div>
+                      <div className="md:col-span-2 flex items-center justify-between gap-2">
+                        <input
+                          type="number"
+                          step="any"
+                          value={item.taxRate}
+                          onChange={(e) => updatePoItem(index, 'taxRate', e.target.value)}
+                          className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                          placeholder="GST %"
+                        />
+                        {poForm.items.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removePoItem(index)}
+                            className="text-red-505 hover:text-red-650 font-semibold cursor-pointer"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
+              <button
+                type="button"
+                onClick={closePoModal}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-500 text-xs font-semibold cursor-pointer transition-all bg-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="bg-blue-600 hover:bg-blue-500 text-white rounded-xl px-5 py-2.5 text-xs font-semibold cursor-pointer shadow-lg shadow-blue-500/10 transition-colors"
+              >
+                {loading ? (isEditingOrder ? 'Saving Changes...' : 'Generating official PDF...') : (isEditingOrder ? 'Save Changes' : 'Provision Purchase Order')}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ================= MODAL: ADD/EDIT PURCHASE ENTRY (VOUCHER) ================= */}
+      {
+        showAddEntry && (
+          <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
+            <form
+              onSubmit={handleEntrySubmit}
+              className="w-full max-w-4xl bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col max-h-[95vh] overflow-hidden text-slate-800 animate-scale-up"
+            >
+              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
+                <h3 className="text-base font-bold text-slate-900">
+                  {isEditingEntry ? 'Edit Purchase Voucher Details' : 'Log Physical Purchase Entry Voucher'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowAddEntry(false)}
+                  className="text-slate-400 hover:text-slate-700 cursor-pointer p-1 rounded-lg hover:bg-slate-100 transition-colors"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar bg-white">
+
+                {/* SECTION A: Supplier & Company Profile */}
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
+                  <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">A.Vendor Details</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Select Vendor</label>
+                      <select
+                        required
+                        value={entryForm.vendor}
+                        onChange={(e) => handleEntryFieldChange('vendor', e.target.value)}
+                        className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-slate-800 text-xs focus:outline-none focus:border-blue-500 cursor-pointer"
                       >
-                        ✕
-                      </button>
-                    )}
+                        {vendors.map(ven => (
+                          <option key={ven._id} value={ven._id}>{ven.name}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Supplier Name</label>
+                      <input
+                        type="text"
+                        required
+                        value={entryForm.supplierName}
+                        onChange={(e) => handleEntryFieldChange('supplierName', e.target.value)}
+                        className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                        placeholder="e.g. OfficeHub Supplies"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Vendor GSTIN (Optional)</label>
+                      <input
+                        type="text"
+                        value={entryForm.supplierGSTIN}
+                        onChange={(e) => handleEntryFieldChange('supplierGSTIN', e.target.value)}
+                        className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                        placeholder="e.g. 29GGSSS1234F1Z5"
+                      />
+                    </div>
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        </div>
 
-        <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
-          <button
-            type="button"
-            onClick={closePoModal}
-            className="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-500 text-xs font-semibold cursor-pointer transition-all bg-white"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={loading}
-            className="bg-blue-600 hover:bg-blue-500 text-white rounded-xl px-5 py-2.5 text-xs font-semibold cursor-pointer shadow-lg shadow-blue-500/10 transition-colors"
-          >
-            {loading ? (isEditingOrder ? 'Saving Changes...' : 'Generating official PDF...') : (isEditingOrder ? 'Save Changes' : 'Provision Purchase Order')}
-          </button>
-        </div>
-      </form>
-    </div>
-  )}
-
-{/* ================= MODAL: ADD/EDIT PURCHASE ENTRY (VOUCHER) ================= */ }
-{
-  showAddEntry && (
-    <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
-      <form
-        onSubmit={handleEntrySubmit}
-        className="w-full max-w-4xl bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col max-h-[95vh] overflow-hidden text-slate-800 animate-scale-up"
-      >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
-          <h3 className="text-base font-bold text-slate-900">
-            {isEditingEntry ? 'Edit Purchase Voucher Details' : 'Log Physical Purchase Entry Voucher'}
-          </h3>
-          <button
-            type="button"
-            onClick={() => setShowAddEntry(false)}
-            className="text-slate-400 hover:text-slate-700 cursor-pointer p-1 rounded-lg hover:bg-slate-100 transition-colors"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar bg-white">
-
-          {/* SECTION A: Supplier & Company Profile */}
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
-            <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">A. Supplier & Corporate Profiles</h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Select Supplier Vendor</label>
-                <select
-                  required
-                  value={entryForm.vendor}
-                  onChange={(e) => handleEntryFieldChange('vendor', e.target.value)}
-                  className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-slate-800 text-xs focus:outline-none focus:border-blue-500 cursor-pointer"
-                >
-                  {vendors.map(ven => (
-                    <option key={ven._id} value={ven._id}>{ven.name}</option>
-                  ))}
-                </select>
-              </div>
-
-
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Supplier Name</label>
-                <input
-                  type="text"
-                  required
-                  value={entryForm.supplierName}
-                  onChange={(e) => handleEntryFieldChange('supplierName', e.target.value)}
-                  className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
-                  placeholder="e.g. OfficeHub Supplies"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Supplier GSTIN (Optional)</label>
-                <input
-                  type="text"
-                  value={entryForm.supplierGSTIN}
-                  onChange={(e) => handleEntryFieldChange('supplierGSTIN', e.target.value)}
-                  className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
-                  placeholder="e.g. 29GGSSS1234F1Z5"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* SECTION B: Voucher & Reference Information */}
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
-            <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">B. Voucher & Invoices Information</h4>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div>
-                <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Voucher Date</label>
-                <input
-                  type="date"
-                  required
-                  value={entryForm.purchaseDate}
-                  onChange={(e) => handleEntryFieldChange('purchaseDate', e.target.value)}
-                  className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-550 uppercase tracking-wider mb-1.5">Supplier Invoice Number</label>
-                <input
-                  type="text"
-                  required
-                  value={entryForm.invoiceNumber}
-                  onChange={(e) => handleEntryFieldChange('invoiceNumber', e.target.value)}
-                  className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
-                  placeholder="e.g. AWS-99234"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-550 uppercase tracking-wider mb-1.5">Supplier Invoice Date</label>
-                <input
-                  type="date"
-                  required
-                  value={entryForm.invoiceDate}
-                  onChange={(e) => handleEntryFieldChange('invoiceDate', e.target.value)}
-                  className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-550 uppercase tracking-wider mb-1.5">Payment Due Date</label>
-                <input
-                  type="date"
-                  required
-                  value={entryForm.dueDate}
-                  onChange={(e) => handleEntryFieldChange('dueDate', e.target.value)}
-                  className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* SECTION C: Itemsized Details list */}
-          <div className="border border-slate-200 rounded-2xl p-4 space-y-4">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">C. Purchase Items Breakdowns</h4>
-              <button
-                type="button"
-                onClick={addEntryItem}
-                className="text-xs text-blue-600 hover:text-blue-505 font-bold cursor-pointer transition-colors"
-              >
-                + Add Item Line
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              {entryForm.items.map((item, index) => (
-                <div key={index} className="bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-3 relative">
-                  <div className="grid grid-cols-1 md:grid-cols-13 gap-3" style={{ gridTemplateColumns: '3fr 1.5fr 1fr 0.8fr 1.5fr 1fr' }}>
+                {/* SECTION B: Voucher & Reference Information */}
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
+                  <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">B. Voucher & Invoices Information</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div>
-                      <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Item Name</label>
+                      <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Voucher Date</label>
+                      <input
+                        type="date"
+                        required
+                        value={entryForm.purchaseDate}
+                        onChange={(e) => handleEntryFieldChange('purchaseDate', e.target.value)}
+                        className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-550 uppercase tracking-wider mb-1.5">Supplier Invoice Number</label>
                       <input
                         type="text"
                         required
-                        value={item.name}
-                        onChange={(e) => updateEntryItem(index, 'name', e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
-                        placeholder="e.g. Dell Latitude 7420 Laptop"
+                        value={entryForm.invoiceNumber}
+                        onChange={(e) => handleEntryFieldChange('invoiceNumber', e.target.value)}
+                        className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                        placeholder="e.g. AWS-99234"
                       />
                     </div>
+
                     <div>
-                      <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Item Code</label>
+                      <label className="block text-[10px] font-bold text-slate-550 uppercase tracking-wider mb-1.5">Supplier Invoice Date</label>
                       <input
-                        type="text"
-                        value={item.code}
-                        onChange={(e) => updateEntryItem(index, 'code', e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
-                        placeholder="CODE-X"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Qty</label>
-                      <input
-                        type="number"
-                        step="any"
+                        type="date"
                         required
-                        value={item.quantity}
-                        onChange={(e) => updateEntryItem(index, 'quantity', e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 text-center"
+                        value={entryForm.invoiceDate}
+                        onChange={(e) => handleEntryFieldChange('invoiceDate', e.target.value)}
+                        className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
                       />
                     </div>
+
                     <div>
-                      <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Unit</label>
+                      <label className="block text-[10px] font-bold text-slate-550 uppercase tracking-wider mb-1.5">Payment Due Date</label>
                       <input
-                        type="text"
-                        value={item.unit}
-                        onChange={(e) => updateEntryItem(index, 'unit', e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
-                        placeholder="Pcs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Price / Unit</label>
-                      <input
-                        type="number"
-                        step="any"
+                        type="date"
                         required
-                        value={item.price}
-                        onChange={(e) => updateEntryItem(index, 'price', e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
-                        placeholder="0"
+                        value={entryForm.dueDate}
+                        onChange={(e) => handleEntryFieldChange('dueDate', e.target.value)}
+                        className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
                       />
                     </div>
+                  </div>
+                </div>
+
+                {/* SECTION C: Itemsized Details list */}
+                <div className="border border-slate-200 rounded-2xl p-4 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">C. Purchase Items Breakdowns</h4>
+                    <button
+                      type="button"
+                      onClick={addEntryItem}
+                      className="text-xs text-blue-600 hover:text-blue-505 font-bold cursor-pointer transition-colors"
+                    >
+                      + Add Item Line
+                    </button>
+                  </div>
+
+                  <div className="space-y-3">
+                    {entryForm.items.map((item, index) => (
+                      <div key={index} className="bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-3 relative">
+                        <div className="grid grid-cols-1 md:grid-cols-13 gap-3" style={{ gridTemplateColumns: '3fr 1.5fr 1fr 0.8fr 1.5fr 1fr' }}>
+                          <div>
+                            <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Item Name</label>
+                            <input
+                              type="text"
+                              required
+                              value={item.name}
+                              onChange={(e) => updateEntryItem(index, 'name', e.target.value)}
+                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
+                              placeholder="e.g. Dell Latitude 7420 Laptop"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Item Code</label>
+                            <input
+                              type="text"
+                              value={item.code}
+                              onChange={(e) => updateEntryItem(index, 'code', e.target.value)}
+                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
+                              placeholder="CODE-X"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Qty</label>
+                            <input
+                              type="number"
+                              step="any"
+                              required
+                              value={item.quantity}
+                              onChange={(e) => updateEntryItem(index, 'quantity', e.target.value)}
+                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 text-center"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Unit</label>
+                            <input
+                              type="text"
+                              value={item.unit}
+                              onChange={(e) => updateEntryItem(index, 'unit', e.target.value)}
+                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
+                              placeholder="Pcs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Price / Unit</label>
+                            <input
+                              type="number"
+                              step="any"
+                              required
+                              value={item.price}
+                              onChange={(e) => updateEntryItem(index, 'price', e.target.value)}
+                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
+                              placeholder="0"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Disc %</label>
+                            <input
+                              type="number"
+                              step="any"
+                              min="0"
+                              max="100"
+                              value={item.discountValue}
+                              onChange={(e) => updateEntryItem(index, 'discountValue', e.target.value)}
+                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
+                              placeholder="0"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200/60">
+                          <div className="flex items-center gap-4 text-[11px] text-slate-500">
+                            {(item.discountAmount || 0) > 0 && (
+                              <span>Net Discount: <span className="font-extrabold text-red-500">-{currencySymbol}{(item.discountAmount || 0).toLocaleString()}</span></span>
+                            )}
+                            <span>Total Item Amount: <span className="font-extrabold text-slate-800">{currencySymbol}{(item.totalItemAmount || 0).toLocaleString()}</span></span>
+                          </div>
+                          {entryForm.items.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => removeEntryItem(index)}
+                              className="text-red-500 hover:text-red-650 font-semibold cursor-pointer p-1 text-xs"
+                            >
+                              Remove Line
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* SECTION D: Additional Charges & Remarks */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">D. Additional Charges</h4>
+
+                    <div className="grid grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <label className="block text-[10px] text-slate-500 font-bold mb-1">Transportation Charges</label>
+                        <input
+                          type="number"
+                          step="any"
+                          value={entryForm.transportationCharges}
+                          onChange={(e) => handleEntryFieldChange('transportationCharges', e.target.value)}
+                          className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 font-bold mb-1">Packing Charges</label>
+                        <input
+                          type="number"
+                          step="any"
+                          value={entryForm.packingCharges}
+                          onChange={(e) => handleEntryFieldChange('packingCharges', e.target.value)}
+                          className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 font-bold mb-1">Loading/Unloading Charges</label>
+                        <input
+                          type="number"
+                          step="any"
+                          value={entryForm.loadingUnloadingCharges}
+                          onChange={(e) => handleEntryFieldChange('loadingUnloadingCharges', e.target.value)}
+                          className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 font-bold mb-1">Other Charges</label>
+                        <input
+                          type="number"
+                          step="any"
+                          value={entryForm.otherCharges}
+                          onChange={(e) => handleEntryFieldChange('otherCharges', e.target.value)}
+                          className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+                    <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">E. Document Bill Upload</h4>
+
                     <div>
-                      <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Disc %</label>
+                      <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Supplier Invoice File Upload</label>
+                      <div
+                        onClick={() => invoiceFileInput.current.click()}
+                        className="w-full bg-white border border-dashed border-slate-300 hover:border-blue-500 rounded-xl py-4 flex items-center justify-center gap-3 cursor-pointer transition-all"
+                      >
+                        <FolderOpen className="text-blue-500" size={16} />
+                        <span className="text-xs font-semibold text-slate-600">
+                          {invoiceFile ? invoiceFile.name : (entryForm.invoiceUrl ? 'File already uploaded (Click to change)' : 'Select Invoice Attachment')}
+                        </span>
+                        <input
+                          type="file"
+                          ref={invoiceFileInput}
+                          onChange={(e) => {
+                            if (e.target.files && e.target.files[0]) {
+                              setInvoiceFile(e.target.files[0]);
+                            }
+                          }}
+                          className="hidden"
+                          accept=".pdf,.png,.jpg,.jpeg"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-1">Remarks / Internal Audit Notes</label>
+                      <textarea
+                        rows="2"
+                        value={entryForm.notes}
+                        onChange={(e) => handleEntryFieldChange('notes', e.target.value)}
+                        className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs focus:outline-none focus:border-blue-500 resize-none"
+                        placeholder="Remarks..."
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* SECTION F: Payment Information */}
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">F. Payment Details</h4>
+                    {entryForm.paymentStatus && (
+                      <span className={`text-[9px] font-black px-2 py-0.5 rounded-full border ${entryForm.paymentStatus === 'Paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                        entryForm.paymentStatus === 'Partial' ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                          'bg-red-50 text-red-700 border-red-200'
+                        }`}>
+                        {entryForm.paymentStatus === 'Paid' ? '✓ Fully Paid' :
+                          entryForm.paymentStatus === 'Partial' ? '⚡ Partial Payment' :
+                            '⏳ Unpaid'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1.5">Amount Paid</label>
                       <input
                         type="number"
                         step="any"
                         min="0"
-                        max="100"
-                        value={item.discountValue}
-                        onChange={(e) => updateEntryItem(index, 'discountValue', e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
+                        value={entryForm.amountPaid}
+                        onChange={(e) => handleEntryFieldChange('amountPaid', e.target.value)}
+                        className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs focus:outline-none focus:border-blue-500 font-bold text-slate-800"
                         placeholder="0"
+                      />
+
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1.5">Payment Mode</label>
+                      <select
+                        value={entryForm.paymentMode}
+                        onChange={(e) => handleEntryFieldChange('paymentMode', e.target.value)}
+                        className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-slate-800 text-xs focus:outline-none focus:border-blue-500 cursor-pointer"
+                      >
+                        <option value="Cash">Cash Handover</option>
+                        <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="UPI">UPI Payment</option>
+                        <option value="Cheque">Bank Cheque</option>
+                        <option value="Credit">Credit Outstanding</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-1.5">Ref Transaction / Cheque Number</label>
+                      <input
+                        type="text"
+                        value={entryForm.paymentReferenceNumber}
+                        onChange={(e) => handleEntryFieldChange('paymentReferenceNumber', e.target.value)}
+                        className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                        placeholder="e.g. TXN9934242"
                       />
                     </div>
                   </div>
+                </div>
 
-                  <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200/60">
-                    <div className="flex items-center gap-4 text-[11px] text-slate-500">
-                      {(item.discountAmount || 0) > 0 && (
-                        <span>Net Discount: <span className="font-extrabold text-red-500">-{currencySymbol}{(item.discountAmount || 0).toLocaleString()}</span></span>
-                      )}
-                      <span>Total Item Amount: <span className="font-extrabold text-slate-800">{currencySymbol}{(item.totalItemAmount || 0).toLocaleString()}</span></span>
-                    </div>
-                    {entryForm.items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeEntryItem(index)}
-                        className="text-red-500 hover:text-red-650 font-semibold cursor-pointer p-1 text-xs"
-                      >
-                        Remove Line
-                      </button>
-                    )}
+                {/* SECTION G: Summary details */}
+                <div className="bg-slate-950 text-slate-100 p-6 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div>
+                    <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">Financial Voucher Summary</h4>
+                  </div>
+                  <div className="flex flex-wrap gap-6 text-xs text-slate-300">
+                    <p>Subtotal: <span className="font-extrabold text-slate-100">{currencySymbol}{(entryForm.subTotal || 0).toLocaleString()}</span></p>
+                    <p>Discount: <span className="font-extrabold text-red-400">-{currencySymbol}{(entryForm.totalDiscount || 0).toLocaleString()}</span></p>
+                    <p>Charges: <span className="font-extrabold text-slate-100">+{currencySymbol}{(entryForm.additionalChargesTotal || 0).toLocaleString()}</span></p>
+                    <p className="border-l border-slate-800 pl-4 text-sm font-extrabold">Grand Total: <span className="text-emerald-400">{currencySymbol}{(entryForm.grandTotal || 0).toLocaleString()}</span></p>
+                    <p className="border-l border-slate-800 pl-4 text-sm font-extrabold">Dues Pending: <span className="text-red-400">{currencySymbol}{(Number(entryForm.amountDue) || 0).toLocaleString()}</span></p>
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
 
-          {/* SECTION D: Additional Charges & Remarks */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-              <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">D. Additional Charges</h4>
-
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <label className="block text-[10px] text-slate-500 font-bold mb-1">Transportation Charges</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={entryForm.transportationCharges}
-                    onChange={(e) => handleEntryFieldChange('transportationCharges', e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-slate-500 font-bold mb-1">Packing Charges</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={entryForm.packingCharges}
-                    onChange={(e) => handleEntryFieldChange('packingCharges', e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-slate-500 font-bold mb-1">Loading/Unloading Charges</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={entryForm.loadingUnloadingCharges}
-                    onChange={(e) => handleEntryFieldChange('loadingUnloadingCharges', e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-slate-500 font-bold mb-1">Other Charges</label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={entryForm.otherCharges}
-                    onChange={(e) => handleEntryFieldChange('otherCharges', e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
-                  />
-                </div>
               </div>
-            </div>
 
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
-              <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">E. Document Bill Upload</h4>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Supplier Invoice File Upload</label>
-                <div
-                  onClick={() => invoiceFileInput.current.click()}
-                  className="w-full bg-white border border-dashed border-slate-300 hover:border-blue-500 rounded-xl py-4 flex items-center justify-center gap-3 cursor-pointer transition-all"
+              <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
+                <button
+                  type="button"
+                  onClick={() => setShowAddEntry(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-500 text-xs font-semibold cursor-pointer transition-all bg-white"
                 >
-                  <FolderOpen className="text-blue-500" size={16} />
-                  <span className="text-xs font-semibold text-slate-600">
-                    {invoiceFile ? invoiceFile.name : (entryForm.invoiceUrl ? 'File already uploaded (Click to change)' : 'Select Invoice Attachment')}
-                  </span>
-                  <input
-                    type="file"
-                    ref={invoiceFileInput}
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        setInvoiceFile(e.target.files[0]);
-                      }
-                    }}
-                    className="hidden"
-                    accept=".pdf,.png,.jpg,.jpeg"
-                  />
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="bg-blue-600 hover:bg-blue-500 text-white rounded-xl px-5 py-2.5 text-xs font-semibold cursor-pointer shadow-lg shadow-blue-500/10 transition-all"
+                >
+                  {loading ? 'Processing ledger transactions...' : (isEditingEntry ? 'Save Changes' : 'Log Purchase Entry Voucher')}
+                </button>
+              </div>
+            </form>
+          </div>
+        )
+      }
+
+      {/* ================= DOCUMENT VIEWER MODAL ================= */}
+      {
+        showDocViewer && (
+          <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[60] flex items-center justify-center p-6 animate-fade-in">
+            <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-3xl p-6 h-[85vh] flex flex-col shadow-2xl relative">
+              <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-200">
+                <div>
+                  <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                    <FileText className="text-blue-500" size={18} /> Document Preview
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">{docName}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <a
+                    href={resolveAssetUrl(docUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download="invoice"
+                    className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-1.5 transition-all"
+                  >
+                    Download Invoice
+                  </a>
+                  <button
+                    onClick={() => setShowDocViewer(false)}
+                    className="text-slate-500 hover:text-slate-700 cursor-pointer px-3 py-2 rounded-xl hover:bg-slate-100 transition-all font-bold text-xs bg-white border border-slate-200"
+                  >
+                    ✕ Close
+                  </button>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 mb-1">Remarks / Internal Audit Notes</label>
-                <textarea
-                  rows="2"
-                  value={entryForm.notes}
-                  onChange={(e) => handleEntryFieldChange('notes', e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs focus:outline-none focus:border-blue-500"
-                  placeholder="Remarks..."
-                />
+              <div className="flex-1 bg-slate-50 rounded-2xl overflow-hidden border border-slate-200 flex items-center justify-center relative">
+                {docUrl.toLowerCase().startsWith('data:application/pdf') || docUrl.toLowerCase().endsWith('.pdf') ? (
+                  <iframe
+                    src={resolveAssetUrl(docUrl)}
+                    className="w-full h-full border-0"
+                    title="Document Preview"
+                  />
+                ) : (
+                  <img
+                    src={resolveAssetUrl(docUrl)}
+                    alt="Document Preview"
+                    className="max-w-full max-h-full object-contain"
+                  />
+                )}
               </div>
             </div>
           </div>
-
-          {/* SECTION F: Payment Information */}
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">F. Payment Details</h4>
-              {entryForm.paymentStatus && (
-                <span className={`text-[9px] font-black px-2 py-0.5 rounded-full border ${entryForm.paymentStatus === 'Paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                  entryForm.paymentStatus === 'Partial' ? 'bg-amber-50 text-amber-700 border-amber-200' :
-                    'bg-red-50 text-red-700 border-red-200'
-                  }`}>
-                  {entryForm.paymentStatus === 'Paid' ? '✓ Fully Paid' :
-                    entryForm.paymentStatus === 'Partial' ? '⚡ Partial Payment' :
-                      '⏳ Unpaid'}
-                </span>
-              )}
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1.5">Amount Paid</label>
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
-                  value={entryForm.amountPaid}
-                  onChange={(e) => handleEntryFieldChange('amountPaid', e.target.value)}
-                  className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs focus:outline-none focus:border-blue-500 font-bold text-slate-800"
-                  placeholder="0"
-                />
-                <p className="text-[9px] text-slate-400 mt-1">Enter amount paid — status updates automatically</p>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1.5">Payment Mode</label>
-                <select
-                  value={entryForm.paymentMode}
-                  onChange={(e) => handleEntryFieldChange('paymentMode', e.target.value)}
-                  className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-slate-800 text-xs focus:outline-none focus:border-blue-500 cursor-pointer"
-                >
-                  <option value="Cash">Cash Handover</option>
-                  <option value="Bank Transfer">Bank Transfer</option>
-                  <option value="UPI">UPI Payment</option>
-                  <option value="Cheque">Bank Cheque</option>
-                  <option value="Credit">Credit Outstanding</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 mb-1.5">Ref Trans / Cheque Number</label>
-                <input
-                  type="text"
-                  value={entryForm.paymentReferenceNumber}
-                  onChange={(e) => handleEntryFieldChange('paymentReferenceNumber', e.target.value)}
-                  className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
-                  placeholder="e.g. TXN9934242"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* SECTION G: Summary details */}
-          <div className="bg-slate-950 text-slate-100 p-6 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">Financial Voucher Summary</h4>
-            </div>
-            <div className="flex flex-wrap gap-6 text-xs text-slate-300">
-              <p>Subtotal: <span className="font-extrabold text-slate-100">{currencySymbol}{(entryForm.subTotal || 0).toLocaleString()}</span></p>
-              <p>Discount: <span className="font-extrabold text-red-400">-{currencySymbol}{(entryForm.totalDiscount || 0).toLocaleString()}</span></p>
-              <p>Charges: <span className="font-extrabold text-slate-100">+{currencySymbol}{(entryForm.additionalChargesTotal || 0).toLocaleString()}</span></p>
-              <p className="border-l border-slate-800 pl-4 text-sm font-extrabold">Grand Total: <span className="text-emerald-400">{currencySymbol}{(entryForm.grandTotal || 0).toLocaleString()}</span></p>
-              <p className="border-l border-slate-800 pl-4 text-sm font-extrabold">Dues Pending: <span className="text-red-400">{currencySymbol}{(Number(entryForm.amountDue) || 0).toLocaleString()}</span></p>
-            </div>
-          </div>
-
-        </div>
-
-        <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
-          <button
-            type="button"
-            onClick={() => setShowAddEntry(false)}
-            className="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-500 text-xs font-semibold cursor-pointer transition-all bg-white"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={loading}
-            className="bg-blue-600 hover:bg-blue-500 text-white rounded-xl px-5 py-2.5 text-xs font-semibold cursor-pointer shadow-lg shadow-blue-500/10 transition-all"
-          >
-            {loading ? 'Processing ledger transactions...' : (isEditingEntry ? 'Save Changes' : 'Log Purchase Entry Voucher')}
-          </button>
-        </div>
-      </form>
-    </div>
-  )
-}
-
-{/* ================= DOCUMENT VIEWER MODAL ================= */ }
-{
-  showDocViewer && (
-    <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-6 animate-fade-in">
-      <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-3xl p-6 h-[85vh] flex flex-col shadow-2xl relative">
-        <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-200">
-          <div>
-            <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-              <FileText className="text-blue-500" size={18} /> Document Preview
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">{docName}</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <a
-              href={resolveAssetUrl(docUrl)}
-              target="_blank"
-              rel="noopener noreferrer"
-              download="invoice"
-              className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-1.5 transition-all"
-            >
-              Download Invoice
-            </a>
-            <button
-              onClick={() => setShowDocViewer(false)}
-              className="text-slate-500 hover:text-slate-700 cursor-pointer px-3 py-2 rounded-xl hover:bg-slate-100 transition-all font-bold text-xs bg-white border border-slate-200"
-            >
-              ✕ Close
-            </button>
-          </div>
-        </div>
-
-        <div className="flex-1 bg-slate-50 rounded-2xl overflow-hidden border border-slate-200 flex items-center justify-center relative">
-          {docUrl.toLowerCase().startsWith('data:application/pdf') || docUrl.toLowerCase().endsWith('.pdf') ? (
-            <iframe
-              src={resolveAssetUrl(docUrl)}
-              className="w-full h-full border-0"
-              title="Document Preview"
-            />
-          ) : (
-            <img
-              src={resolveAssetUrl(docUrl)}
-              alt="Document Preview"
-              className="max-w-full max-h-full object-contain"
-            />
-          )}
-        </div>
-      </div>
-    </div>
-  )}
+        )}
 
       {showPoPreviewModal && selectedPo && (() => {
         const activeCompany = selectedPo.companyId && typeof selectedPo.companyId === 'object'
@@ -1877,619 +2077,877 @@ const Purchases = () => {
           <div className="fixed inset-0 bg-slate-955/80 backdrop-blur-sm z-50 flex items-start justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in">
             <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl relative my-8">
 
-      {/* Close Button */}
-      <button
-        onClick={() => {
-          setShowPoPreviewModal(false);
-          setSelectedPo(null);
-        }}
-        className="absolute top-6 right-6 text-slate-450 hover:text-slate-700 transition-colors cursor-pointer p-1.5 hover:bg-slate-100 rounded-lg"
-      >
-        <X size={20} />
-      </button>
+              {/* Close Button */}
+              <button
+                onClick={() => {
+                  setShowPoPreviewModal(false);
+                  setSelectedPo(null);
+                }}
+                className="absolute top-6 right-6 text-slate-450 hover:text-slate-700 transition-colors cursor-pointer p-1.5 hover:bg-slate-100 rounded-lg"
+              >
+                <X size={20} />
+              </button>
 
-      {/* Header info */}
-      <div className="pb-6 mb-6 border-b border-slate-200">
-        <div className="flex items-center gap-2 mb-1">
-          <span className="w-2.5 h-2.5 bg-blue-500 rounded-full animate-pulse"></span>
-          <span className="text-[10px] font-bold text-blue-500 uppercase tracking-widest">OFFICIAL PURCHASE ORDER LIVE PREVIEW</span>
-        </div>
-        <h3 className="text-xl font-black text-slate-900 flex items-center gap-2">
-          <ShoppingBag size={20} className="text-blue-500" />
-          PO Document Viewer
-        </h3>
-      </div>
-
-      {/* HIGH FIDELITY PAPER PO SHEET */}
-      <div className="bg-[#FAF9F5] text-black border border-slate-350 p-6 sm:p-10 shadow-2xl rounded-sm space-y-6 select-text max-w-[800px] mx-auto text-left font-sans leading-relaxed">
-
-        {/* Corporate Branding & Meta */}
-        <div className="flex flex-row justify-between items-start gap-4 pb-4 border-b border-slate-300">
-          <div className="flex items-center gap-3">
-            {activeCompany.logoSquareUrl ? (
-              <div className="flex items-center gap-3">
-                <img
-                  src={resolveAssetUrl(activeCompany.logoSquareUrl)}
-                  alt="Company Logo"
-                  className="w-20 h-20 object-contain"
-                  onError={(e) => { e.target.style.display = 'none'; }}
-                />
-                {activeCompany.logoUrl ? (
-                  <img
-                    src={resolveAssetUrl(activeCompany.logoUrl)}
-                    alt="Brand Logo"
-                    className="h-20 object-contain"
-                    onError={(e) => { e.target.style.display = 'none'; }}
-                  />
-                ) : (
-                  <div>
-                    <h2 className="text-base font-black text-[#002e6e] uppercase tracking-tight">
-                      {activeCompany.companyName || 'CORPORATE PROCUREMENT'}
-                    </h2>
-                    <p className="text-[7.5px] font-bold text-slate-500 tracking-[0.1em] uppercase leading-none">
-                      {activeCompany.gstNumber ? `GSTIN: ${activeCompany.gstNumber} | ` : ''}Official Purchase Requisition
-                    </p>
-                  </div>
-                )}
-              </div>
-            ) : activeCompany.logoUrl ? (
-              <img
-                src={resolveAssetUrl(activeCompany.logoUrl)}
-                alt="Brand Logo"
-                className="h-20 object-contain"
-                onError={(e) => { e.target.style.display = 'none'; }}
-              />
-            ) : (
-              <div className="flex items-center gap-3">
-                <div className="relative w-8 h-8 bg-[#002e6e] flex items-center justify-center font-black text-white text-xs select-none">
-                  {(activeCompany.companyName || 'C')[0]}
+              {/* Header info */}
+              <div className="pb-6 mb-6 border-b border-slate-200">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="w-2.5 h-2.5 bg-blue-500 rounded-full animate-pulse"></span>
+                  <span className="text-[10px] font-bold text-blue-500 uppercase tracking-widest">OFFICIAL PURCHASE ORDER LIVE PREVIEW</span>
                 </div>
-                <div>
-                  <h2 className="text-sm font-black text-[#002e6e] uppercase tracking-tight">
-                    {activeCompany.companyName || 'CORPORATE PROCUREMENT'}
-                  </h2>
-                  <p className="text-[7.5px] font-bold text-slate-500 tracking-[0.1em] uppercase leading-none">
-                    {activeCompany.gstNumber ? `GSTIN: ${activeCompany.gstNumber} | ` : ''}Official Purchase Requisition
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Date & PO Info (No Box) */}
-          <div className="text-[9px] font-bold text-black flex flex-col justify-center gap-1 bg-transparent select-none text-right">
-            <div>Date : {new Date(selectedPo.createdAt).toLocaleDateString('en-GB')}</div>
-            <div>PO No : {selectedPo.poNumber}</div>
-          </div>
-        </div>
-
-        {/* Title */}
-        <h1 className="text-xl font-extrabold text-[#002e6e] text-center uppercase tracking-wide my-2 select-none decoration-double underline">
-          PURCHASE VOUCHER
-        </h1>
-
-        {/* Vendor & Biller Address Sheets */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-[10px] border-b border-slate-300 pb-4">
-          {/* Vendor profile */}
-          <div className="space-y-1 bg-white border border-slate-200 p-3">
-            <h4 className="font-extrabold text-[#002e6e] uppercase select-none mb-1 text-[9.5px]">Vendor / Supplier Info:</h4>
-            <p><span className="text-slate-500 font-semibold select-none">Company:</span> <span className="font-bold">{selectedPo.vendor?.name || 'N/A'}</span></p>
-            <p><span className="text-slate-500 font-semibold select-none">Contact:</span> {selectedPo.vendor?.contactPerson || 'N/A'}</p>
-            <p><span className="text-slate-500 font-semibold select-none">Email:</span> {selectedPo.vendor?.email || 'N/A'}</p>
-            <p><span className="text-slate-500 font-semibold select-none">Phone:</span> {selectedPo.vendor?.phone || 'N/A'}</p>
-            <p><span className="text-slate-500 font-semibold select-none">GSTIN:</span> {selectedPo.vendor?.gstNumber || 'N/A'}</p>
-            <p><span className="text-slate-500 font-semibold select-none">Address:</span> {selectedPo.vendor?.address || 'N/A'}</p>
-            {selectedPo.vendor && selectedPo.vendor.bankName && (
-              <div className="mt-2 bg-[#FAF9F5] p-2 border border-slate-200 text-[9px] text-slate-800 space-y-0.5 select-text">
-                <p className="font-bold uppercase text-[9px] text-[#002e6e] tracking-wider mb-1 select-none">Supplier Bank Details:</p>
-                <p><span className="text-slate-500 select-none">Holder:</span> {selectedPo.vendor.accountHolderName || selectedPo.vendor.contactPerson}</p>
-                <p><span className="text-slate-500 select-none">Bank:</span> {selectedPo.vendor.bankName} | <span className="text-slate-500 select-none">A/c:</span> {selectedPo.vendor.accountNumber}</p>
-                <p><span className="text-slate-500 select-none">IFSC Code:</span> {selectedPo.vendor.ifscCode}</p>
-              </div>
-            )}
-            <p><span className="text-slate-500 font-semibold select-none">Invoice Number:</span> <span className="font-bold">{(() => {
-              const linkedEntry = entries.find(e => (e.poRef?._id || e.poRef) === selectedPo._id);
-              return linkedEntry ? linkedEntry.invoiceNumber : (selectedPo.invoiceNumber || 'N/A');
-            })()}</span></p>
-          </div>
-
-          {/* Corporate headquarters */}
-          <div className="space-y-1 bg-white border border-slate-200 p-3">
-            <h4 className="font-extrabold text-[#002e6e] uppercase select-none mb-1 text-[9.5px]">Deliver To (Corporate Billing):</h4>
-            <p className="font-bold">{activeCompany.companyName}</p>
-            <p className="text-slate-700 leading-normal">{activeCompany.address}</p>
-            {activeCompany.mobile && <p><span className="text-slate-500 font-semibold select-none">Mobile No:</span> {activeCompany.mobile}</p>}
-            <p><span className="text-slate-500 font-semibold select-none">Payment Terms:</span> <span className="font-bold text-slate-800">{selectedPo.vendor?.paymentTerms || 'Net 30'}</span></p>
-            <p><span className="text-slate-500 font-semibold select-none">Requisitioner:</span> Procurement Officer</p>
-          </div>
-        </div>
-
-        {/* Items breakdown table */}
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse border border-black text-[10px] text-black bg-white">
-            <thead>
-              <tr className="bg-[#e8e5d3] border-b border-black text-[9px] font-bold text-black select-none">
-                <th className="border-r border-black p-2 text-center w-10">S.NO</th>
-                <th className="border-r border-black p-2 text-left">Description Specs</th>
-                <th className="border-r border-black p-2 text-center w-16">Qty</th>
-                <th className="border-r border-black p-2 text-right w-24">Unit Price</th>
-                <th className="border-r border-black p-2 text-center w-14">GST Rate</th>
-                <th className="p-2 text-right w-28">Total Cost</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(selectedPo.items || []).map((item, index) => {
-                const qty = item.quantity || item.qty || 1;
-                const price = item.price || 0;
-                const taxRate = item.taxRate || 18;
-                const rowTotal = qty * price;
-
-                return (
-                  <tr key={index} className="border-b border-slate-200">
-                    <td className="border-r border-black p-2 text-center">{index + 1}</td>
-                    <td className="border-r border-black p-2 text-left font-medium">{item.name}</td>
-                    <td className="border-r border-black p-2 text-center">{qty}</td>
-                    <td className="border-r border-black p-2 text-right">{currencySymbol}{price.toLocaleString()}</td>
-                    <td className="border-r border-black p-2 text-center">{taxRate}%</td>
-                    <td className="p-2 text-right font-semibold">{currencySymbol}{rowTotal.toLocaleString()}</td>
-                  </tr>
-                );
-              })}
-
-              {/* Calculations summary row block */}
-              <tr className="border-t border-black h-8 text-[9.5px]">
-                <td colSpan="3" className="border-r border-black p-2 bg-[#fcfbf9]"></td>
-                <td colSpan="2" className="border-r border-black p-2 text-right font-bold uppercase select-none">Subtotal:</td>
-                <td className="p-2 text-right font-semibold">
-                  {currencySymbol}{(selectedPo.totalAmount - (selectedPo.taxAmount || 0)).toLocaleString()}
-                </td>
-              </tr>
-              <tr className="border-t border-slate-300 h-8 text-[9.5px]">
-                <td colSpan="3" className="border-r border-black p-2 bg-[#fcfbf9]"></td>
-                <td colSpan="2" className="border-r border-black p-2 text-right font-bold uppercase select-none">Tax (GST Amt):</td>
-                <td className="p-2 text-right font-semibold">
-                  {currencySymbol}{(selectedPo.taxAmount || 0).toLocaleString()}
-                </td>
-              </tr>
-              <tr className="bg-[#e8e5d3] font-bold border-t border-black h-8 text-black text-[10px]">
-                <td colSpan="3" className="border-r border-black p-2"></td>
-                <td colSpan="2" className="border-r border-black p-2 text-right uppercase tracking-wider select-none">Grand Total Cost:</td>
-                <td className="p-2 text-right">{currencySymbol}{selectedPo.totalAmount.toLocaleString()}</td>
-              </tr>
-              {linkedEntry && (
-                <>
-                  <tr className="border-t border-black h-8 text-[9.5px]">
-                    <td colSpan="3" className="border-r border-black p-2 bg-[#fcfbf9]"></td>
-                    <td colSpan="2" className="border-r border-black p-2 text-right font-bold uppercase select-none text-emerald-700">Amount Paid ({linkedEntry.paymentMode || 'Cash'}):</td>
-                    <td className="p-2 text-right font-semibold text-emerald-700">
-                      -{currencySymbol}{(linkedEntry.amountPaid || 0).toLocaleString()}
-                    </td>
-                  </tr>
-                  <tr className="bg-[#e8e5d3] font-bold border-t border-black h-8 text-black text-[10px]">
-                    <td colSpan="3" className="border-r border-black p-2"></td>
-                    <td colSpan="2" className="border-r border-black p-2 text-right uppercase tracking-wider select-none text-red-650">Outstanding Due:</td>
-                    <td className="p-2 text-right text-red-650">{currencySymbol}{(linkedEntry.amountDue || 0).toLocaleString()}</td>
-                  </tr>
-                </>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Spell-out & signature */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 text-[9.5px] text-black pt-4 border-t border-slate-300">
-          <div className="md:col-span-7 space-y-2">
-            <div>
-              <p className="text-slate-500 font-semibold uppercase select-none">Amount in Words ({activeCurrency} Speller):</p>
-              <p className="font-extrabold text-black pr-2">{selectedPo.amountInWords || ''}</p>
-            </div>
-            {activeCompany.bankName && (
-              <div className="pt-2 border-t border-slate-200/60 mt-2 space-y-0.5">
-                <p className="text-[#002e6e] font-bold uppercase select-none">Payment Bank Details:</p>
-                <p><span className="text-slate-500">A/c Holder:</span> {activeCompany.accountHolderName}</p>
-                <p><span className="text-slate-500">Bank:</span> {activeCompany.bankName} | <span className="text-slate-500">A/c No:</span> {activeCompany.accountNumber}</p>
-                <p><span className="text-slate-500">IFS Code:</span> {activeCompany.ifscCode}</p>
-              </div>
-            )}
-          </div>
-
-          <div className="md:col-span-5 flex flex-col justify-end space-y-1 pl-4 border-l border-slate-200">
-            <p className="text-slate-500 font-bold uppercase select-none mb-1">Corporate Authorizations</p>
-            <p className="text-[#333333]"><span className="text-slate-400 select-none">Authorized Signatory</span></p>
-            <div className="border-t border-dashed border-slate-400 mt-4 pt-1 w-32 text-center text-slate-500 italic select-none">
-              {activeCompany.companyName || 'Procurement Seal'}
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      {/* Footer Buttons */}
-      <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-slate-200">
-        <button
-          disabled={downloadingPoId === selectedPo._id}
-          onClick={() => downloadPO(selectedPo._id, selectedPo.poNumber)}
-          className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer transition-colors shadow-sm flex items-center gap-2 disabled:opacity-50"
-        >
-          {downloadingPoId === selectedPo._id ? (
-            <Loader2 size={13} className="animate-spin" />
-          ) : (
-            <Download size={13} />
-          )}
-          Download PDF
-        </button>
-        <button
-          onClick={() => {
-            setShowPoPreviewModal(false);
-            setSelectedPo(null);
-          }}
-          className="px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-500 hover:text-slate-700 text-xs font-semibold cursor-pointer transition-colors bg-white"
-        >
-          Close Preview
-        </button>
-      </div>
-
-    </div>
-  </div>
-        );
-      })()}
-
-{/* ================= MODAL: PURCHASE ENTRY SPECS VIEWER ================= */ }
-{
-  showEntryPreviewModal && selectedEntry && (() => {
-    const activeCompany = selectedEntry.companyId && typeof selectedEntry.companyId === 'object'
-      ? selectedEntry.companyId
-      : (companyProfiles.find(p => p._id === selectedEntry.companyId) || companyProfiles[0] || {});
-
-    return (
-      <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-start justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in">
-        <div className="w-full max-w-5xl bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl relative my-8">
-
-          <button
-            onClick={() => {
-              setShowEntryPreviewModal(false);
-              setSelectedEntry(null);
-            }}
-            className="absolute top-6 right-6 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer p-1.5 hover:bg-slate-105 rounded-lg"
-          >
-            <X size={20} />
-          </button>
-
-          <div className="pb-6 mb-6 border-b border-slate-200">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse"></span>
-              <span className="text-[10px] font-bold text-emerald-650 uppercase tracking-widest">REAL-TIME PURCHASE ENTRY SPECIFICATIONS AUDITOR</span>
-            </div>
-            <h3 className="text-xl font-black text-slate-900 flex items-center gap-2">
-              <Landmark size={20} className="text-blue-500" />
-              Goods Inward Specification Auditor
-            </h3>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch text-slate-800">
-
-            {/* LEFT SIDE: ASSETS SPECS AND AUDIT INFORMATION */}
-            <div className="lg:col-span-6 space-y-6">
-
-              {/* Meta details card */}
-              <div className="bg-slate-50 border border-slate-200 p-5 rounded-2xl space-y-3 shadow-sm">
-                <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider border-b border-slate-200 pb-2">Entry Metadata Details</h4>
-
-                <div className="grid grid-cols-2 gap-4 text-xs">
-                  <div>
-                    <p className="text-slate-500 font-medium">Voucher Number</p>
-                    <p className="font-extrabold text-blue-600 mt-0.5">{selectedEntry.purchaseVoucherNumber || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-slate-500 font-medium">Voucher Date</p>
-                    <p className="font-extrabold text-slate-800 mt-0.5">
-                      {selectedEntry.purchaseDate ? new Date(selectedEntry.purchaseDate).toLocaleDateString('en-GB') : 'N/A'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-slate-500 font-medium">Supplier Reference Invoice</p>
-                    <p className="font-extrabold text-slate-850 mt-0.5">#{selectedEntry.invoiceNumber} ({selectedEntry.invoiceDate ? new Date(selectedEntry.invoiceDate).toLocaleDateString('en-GB') : 'N/A'})</p>
-                  </div>
-                  <div>
-                    <p className="text-slate-500 font-medium">Company Profile</p>
-                    <p className="font-extrabold text-slate-800 mt-0.5">{activeCompany.companyName || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-slate-500 font-medium">Supplier Name</p>
-                    <p className="font-extrabold text-slate-800 mt-0.5">{selectedEntry.supplierName || selectedEntry.vendor?.name || 'N/A'}</p>
-                  </div>
-                  {selectedEntry.supplierGSTIN && (
-                    <div>
-                      <p className="text-slate-505 font-medium">Supplier GSTIN</p>
-                      <p className="font-extrabold text-slate-800 mt-0.5">{selectedEntry.supplierGSTIN}</p>
-                    </div>
-                  )}
-                  <div>
-                    <p className="text-slate-505 font-medium">Linked PO Reference</p>
-                    <p className="font-semibold text-blue-600 mt-0.5">{selectedEntry.poRef?.poNumber || 'Direct Purchase / No PO'}</p>
-                  </div>
-                  <div>
-                    <p className="text-slate-550 font-medium">Payment Due Date</p>
-                    <p className="font-semibold text-slate-700 mt-0.5">
-                      {selectedEntry.dueDate ? new Date(selectedEntry.dueDate).toLocaleDateString('en-GB') : 'N/A'}
-                    </p>
-                  </div>
-                </div>
+                <h3 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                  <ShoppingBag size={20} className="text-blue-500" />
+                  PO Document Viewer
+                </h3>
               </div>
 
-              {/* Financial Ledger Audit */}
-              <div className="bg-slate-50 border border-slate-200 p-5 rounded-2xl space-y-3 shadow-sm">
-                <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider border-b border-slate-200 pb-2">Financial Allocation Audit</h4>
+              {/* HIGH FIDELITY PAPER PO SHEET */}
+              <div className="bg-[#FAF9F5] text-black border border-slate-350 p-6 sm:p-10 shadow-2xl rounded-sm space-y-6 select-text max-w-[800px] mx-auto text-left font-sans leading-relaxed">
 
-                <div className="grid grid-cols-3 gap-4 text-center">
-                  <div className="bg-white border border-slate-200 p-3 rounded-xl shadow-sm">
-                    <p className="text-[10px] text-slate-500 font-bold uppercase">Total Bill Amt</p>
-                    <p className="font-black text-slate-900 text-sm mt-1">{currencySymbol}{(selectedEntry.grandTotal || selectedEntry.totalAmount || 0).toLocaleString()}</p>
+                {/* Corporate Branding & Meta */}
+                <div className="flex flex-row justify-between items-start gap-4 pb-4 border-b border-slate-300">
+                  <div className="flex items-center gap-3">
+                    {activeCompany.logoSquareUrl ? (
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={resolveAssetUrl(activeCompany.logoSquareUrl)}
+                          alt="Company Logo"
+                          className="w-20 h-20 object-contain"
+                          onError={(e) => { e.target.style.display = 'none'; }}
+                        />
+                        {activeCompany.logoUrl ? (
+                          <img
+                            src={resolveAssetUrl(activeCompany.logoUrl)}
+                            alt="Brand Logo"
+                            className="h-20 object-contain"
+                            onError={(e) => { e.target.style.display = 'none'; }}
+                          />
+                        ) : (
+                          <div>
+                            <h2 className="text-base font-black text-[#002e6e] uppercase tracking-tight">
+                              {activeCompany.companyName || 'CORPORATE PROCUREMENT'}
+                            </h2>
+                            <p className="text-[7.5px] font-bold text-slate-500 tracking-[0.1em] uppercase leading-none">
+                              {activeCompany.gstNumber ? `GSTIN: ${activeCompany.gstNumber} | ` : ''}Official Purchase Requisition
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    ) : activeCompany.logoUrl ? (
+                      <img
+                        src={resolveAssetUrl(activeCompany.logoUrl)}
+                        alt="Brand Logo"
+                        className="h-20 object-contain"
+                        onError={(e) => { e.target.style.display = 'none'; }}
+                      />
+                    ) : (
+                      <div className="flex items-center gap-3">
+                        <div className="relative w-8 h-8 bg-[#002e6e] flex items-center justify-center font-black text-white text-xs select-none">
+                          {(activeCompany.companyName || 'C')[0]}
+                        </div>
+                        <div>
+                          <h2 className="text-sm font-black text-[#002e6e] uppercase tracking-tight">
+                            {activeCompany.companyName || 'CORPORATE PROCUREMENT'}
+                          </h2>
+                          <p className="text-[7.5px] font-bold text-slate-500 tracking-[0.1em] uppercase leading-none">
+                            {activeCompany.gstNumber ? `GSTIN: ${activeCompany.gstNumber} | ` : ''}Official Purchase Requisition
+                          </p>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <div className="bg-white border border-slate-200 p-3 rounded-xl shadow-sm">
-                    <p className="text-[10px] text-slate-500 font-bold uppercase">Paid amount</p>
-                    <p className="font-black text-emerald-600 text-sm mt-1">{currencySymbol}{(selectedEntry.amountPaid || 0).toLocaleString()}</p>
-                  </div>
-                  <div className="bg-white border border-slate-200 p-3 rounded-xl shadow-sm">
-                    <p className="text-[10px] text-slate-500 font-bold uppercase">Outstanding</p>
-                    <p className={`font-black text-sm mt-1 ${selectedEntry.amountDue > 0 ? 'text-red-600' : 'text-emerald-700'}`}>
-                      {currencySymbol}{(selectedEntry.amountDue || 0).toLocaleString()}
-                    </p>
+
+                  {/* Date & PO Info (No Box) */}
+                  <div className="text-[9px] font-bold text-black flex flex-col justify-center gap-1 bg-transparent select-none text-right">
+                    <div>Date : {new Date(selectedPo.createdAt).toLocaleDateString('en-GB')}</div>
+                    <div>PO No : {selectedPo.poNumber}</div>
                   </div>
                 </div>
 
-                <div className="space-y-2 text-xs pt-2 text-slate-600">
-                  <div className="flex justify-between">
-                    <span>Payment Status:</span>
-                    <span className={`inline-flex text-[9px] font-black px-2 py-0.5 rounded-full border ${selectedEntry.paymentStatus === 'Paid'
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : selectedEntry.paymentStatus === 'Partial'
-                        ? 'bg-amber-50 text-amber-700 border-amber-200'
-                        : 'bg-red-50 text-red-700 border-red-200'
-                      }`}>
-                      {selectedEntry.paymentStatus}
-                    </span>
+                {/* Title */}
+                <h1 className="text-xl font-extrabold text-[#002e6e] text-center uppercase tracking-wide my-2 select-none decoration-double underline">
+                  PURCHASE VOUCHER
+                </h1>
+
+                {/* Vendor & Biller Address Sheets */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-[10px] border-b border-slate-300 pb-4">
+                  {/* Vendor profile */}
+                  <div className="space-y-1 bg-white border border-slate-200 p-3">
+                    <h4 className="font-extrabold text-[#002e6e] uppercase select-none mb-1 text-[9.5px]">Vendor / Supplier Info:</h4>
+                    <p><span className="text-slate-500 font-semibold select-none">Company:</span> <span className="font-bold">{selectedPo.vendor?.name || 'N/A'}</span></p>
+                    <p><span className="text-slate-500 font-semibold select-none">Contact:</span> {selectedPo.vendor?.contactPerson || 'N/A'}</p>
+                    <p><span className="text-slate-500 font-semibold select-none">Email:</span> {selectedPo.vendor?.email || 'N/A'}</p>
+                    <p><span className="text-slate-500 font-semibold select-none">Phone:</span> {selectedPo.vendor?.phone || 'N/A'}</p>
+                    <p><span className="text-slate-500 font-semibold select-none">GSTIN:</span> {selectedPo.vendor?.gstNumber || 'N/A'}</p>
+                    <p><span className="text-slate-500 font-semibold select-none">Address:</span> {selectedPo.vendor?.address || 'N/A'}</p>
+                    {selectedPo.vendor && selectedPo.vendor.bankName && (
+                      <div className="mt-2 bg-[#FAF9F5] p-2 border border-slate-200 text-[9px] text-slate-800 space-y-0.5 select-text">
+                        <p className="font-bold uppercase text-[9px] text-[#002e6e] tracking-wider mb-1 select-none">Supplier Bank Details:</p>
+                        <p><span className="text-slate-500 select-none">Holder:</span> {selectedPo.vendor.accountHolderName || selectedPo.vendor.contactPerson}</p>
+                        <p><span className="text-slate-500 select-none">Bank:</span> {selectedPo.vendor.bankName} | <span className="text-slate-500 select-none">A/c:</span> {selectedPo.vendor.accountNumber}</p>
+                        <p><span className="text-slate-500 select-none">IFSC Code:</span> {selectedPo.vendor.ifscCode}</p>
+                      </div>
+                    )}
+                    <p><span className="text-slate-500 font-semibold select-none">Invoice Number:</span> <span className="font-bold">{(() => {
+                      const linkedEntry = entries.find(e => (e.poRef?._id || e.poRef) === selectedPo._id);
+                      return linkedEntry ? linkedEntry.invoiceNumber : (selectedPo.invoiceNumber || 'N/A');
+                    })()}</span></p>
                   </div>
-                  <div className="flex justify-between">
-                    <span>Payment Mode:</span>
-                    <span className="font-bold text-slate-800">{selectedEntry.paymentMode || 'Cash'}</span>
+
+                  {/* Corporate headquarters */}
+                  <div className="space-y-1 bg-white border border-slate-200 p-3">
+                    <h4 className="font-extrabold text-[#002e6e] uppercase select-none mb-1 text-[9.5px]">Deliver To (Corporate Billing):</h4>
+                    <p className="font-bold">{activeCompany.companyName}</p>
+                    <p className="text-slate-700 leading-normal">{activeCompany.address}</p>
+                    {activeCompany.mobile && <p><span className="text-slate-500 font-semibold select-none">Mobile No:</span> {activeCompany.mobile}</p>}
+                    <p><span className="text-slate-500 font-semibold select-none">Payment Terms:</span> <span className="font-bold text-slate-800">{selectedPo.vendor?.paymentTerms && !['COD', 'Net 15', 'Net 30', 'Net 60'].includes(selectedPo.vendor.paymentTerms) ? selectedPo.vendor.paymentTerms : 'N/A'}</span></p>
+                    <p><span className="text-slate-500 font-semibold select-none">Requisitioner:</span> Procurement Officer</p>
                   </div>
-                  {selectedEntry.paymentReferenceNumber && (
-                    <div className="flex justify-between">
-                      <span>Ref Reference Number:</span>
-                      <span className="font-mono text-slate-800">{selectedEntry.paymentReferenceNumber}</span>
-                    </div>
-                  )}
-                  {(selectedEntry.additionalChargesTotal > 0) && (
-                    <div className="flex justify-between border-t border-slate-200 pt-2">
-                      <span>Additional Charges total:</span>
-                      <span className="font-bold text-slate-805">{currencySymbol}{(selectedEntry.additionalChargesTotal || 0).toLocaleString()}</span>
-                    </div>
-                  )}
                 </div>
-              </div>
 
-              {/* Acquired Assets Specs Breakdown */}
-              <div className="bg-slate-50 border border-slate-200 p-5 rounded-2xl space-y-3 shadow-sm">
-                <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider border-b border-slate-200 pb-2">Acquired Assets Specifications</h4>
-
+                {/* Items breakdown table */}
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse border border-slate-200 text-xs">
+                  <table className="w-full border-collapse border border-black text-[10px] text-black bg-white">
                     <thead>
-                      <tr className="bg-slate-100 text-slate-600 uppercase text-[9px] font-bold tracking-wider border-b border-slate-200">
-                        <th className="p-3">Asset Description</th>
-                        <th className="p-3 text-center">Acquired Qty</th>
-                        <th className="p-3 text-right">Acquisition Unit cost</th>
-                        <th className="p-3 text-right">Net Value</th>
+                      <tr className="bg-[#e8e5d3] border-b border-black text-[9px] font-bold text-black select-none">
+                        <th className="border-r border-black p-2 text-center w-10">S.NO</th>
+                        <th className="border-r border-black p-2 text-left">Description Specs</th>
+                        <th className="border-r border-black p-2 text-center w-16">Qty</th>
+                        <th className="border-r border-black p-2 text-right w-24">Unit Price</th>
+                        <th className="border-r border-black p-2 text-center w-14">GST Rate</th>
+                        <th className="p-2 text-right w-28">Total Cost</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200 text-slate-700 bg-white">
-                      {(selectedEntry.items || []).map((item, index) => {
+                    <tbody>
+                      {(selectedPo.items || []).map((item, index) => {
+                        const qty = item.quantity || item.qty || 1;
+                        const price = item.price || 0;
+                        const taxRate = item.taxRate || 18;
+                        const rowTotal = qty * price;
+
                         return (
-                          <tr key={index} className="hover:bg-slate-55">
-                            <td className="p-3 leading-tight">
-                              <p className="font-semibold text-slate-900">{item.name}</p>
-                              <p className="text-[9px] text-slate-450 font-mono mt-0.5">Code: {item.code || 'N/A'}</p>
-                            </td>
-                            <td className="p-3 text-center font-bold text-slate-600">
-                              {item.quantity} {item.unit || 'Pcs'}
-                            </td>
-                            <td className="p-3 text-right font-bold text-slate-900">
-                              <p>{currencySymbol}{(item.price || 0).toLocaleString()}</p>
-                              {item.discountValue > 0 && (
-                                <p className="text-[9px] text-red-500 font-normal">Discount: -{currencySymbol}{(item.discountAmount || 0).toLocaleString()}</p>
-                              )}
-                            </td>
-                            <td className="p-3 text-right font-black text-slate-950">
-                              {currencySymbol}{(item.totalItemAmount || 0).toLocaleString()}
-                            </td>
+                          <tr key={index} className="border-b border-slate-200">
+                            <td className="border-r border-black p-2 text-center">{index + 1}</td>
+                            <td className="border-r border-black p-2 text-left font-medium">{item.name}</td>
+                            <td className="border-r border-black p-2 text-center">{qty}</td>
+                            <td className="border-r border-black p-2 text-right">{currencySymbol}{price.toLocaleString()}</td>
+                            <td className="border-r border-black p-2 text-center">{taxRate}%</td>
+                            <td className="p-2 text-right font-semibold">{currencySymbol}{rowTotal.toLocaleString()}</td>
                           </tr>
                         );
                       })}
+
+                      {/* Calculations summary row block */}
+                      <tr className="border-t border-black h-8 text-[9.5px]">
+                        <td colSpan="3" className="border-r border-black p-2 bg-[#fcfbf9]"></td>
+                        <td colSpan="2" className="border-r border-black p-2 text-right font-bold uppercase select-none">Subtotal:</td>
+                        <td className="p-2 text-right font-semibold">
+                          {currencySymbol}{(selectedPo.totalAmount - (selectedPo.taxAmount || 0)).toLocaleString()}
+                        </td>
+                      </tr>
+                      <tr className="border-t border-slate-300 h-8 text-[9.5px]">
+                        <td colSpan="3" className="border-r border-black p-2 bg-[#fcfbf9]"></td>
+                        <td colSpan="2" className="border-r border-black p-2 text-right font-bold uppercase select-none">Tax (GST Amt):</td>
+                        <td className="p-2 text-right font-semibold">
+                          {currencySymbol}{(selectedPo.taxAmount || 0).toLocaleString()}
+                        </td>
+                      </tr>
+                      <tr className="bg-[#e8e5d3] font-bold border-t border-black h-8 text-black text-[10px]">
+                        <td colSpan="3" className="border-r border-black p-2"></td>
+                        <td colSpan="2" className="border-r border-black p-2 text-right uppercase tracking-wider select-none">Grand Total Cost:</td>
+                        <td className="p-2 text-right">{currencySymbol}{selectedPo.totalAmount.toLocaleString()}</td>
+                      </tr>
+                      {linkedEntry && (
+                        <>
+                          <tr className="border-t border-black h-8 text-[9.5px]">
+                            <td colSpan="3" className="border-r border-black p-2 bg-[#fcfbf9]"></td>
+                            <td colSpan="2" className="border-r border-black p-2 text-right font-bold uppercase select-none text-emerald-700">Amount Paid ({linkedEntry.paymentMode || 'Cash'}):</td>
+                            <td className="p-2 text-right font-semibold text-emerald-700">
+                              -{currencySymbol}{(linkedEntry.amountPaid || 0).toLocaleString()}
+                            </td>
+                          </tr>
+                          <tr className="bg-[#e8e5d3] font-bold border-t border-black h-8 text-black text-[10px]">
+                            <td colSpan="3" className="border-r border-black p-2"></td>
+                            <td colSpan="2" className="border-r border-black p-2 text-right uppercase tracking-wider select-none text-red-650">Outstanding Due:</td>
+                            <td className="p-2 text-right text-red-650">{currencySymbol}{(linkedEntry.amountDue || 0).toLocaleString()}</td>
+                          </tr>
+                        </>
+                      )}
                     </tbody>
                   </table>
                 </div>
-              </div>
 
-            </div>
-
-            {/* RIGHT SIDE: CORRESPONDING SUPPLIER INVOICE DOCUMENT PREVIEW */}
-            <div className="lg:col-span-6 flex flex-col space-y-4">
-              <div className="flex items-center justify-between text-slate-800">
-                <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <FileText className="text-blue-500" size={14} /> Supporting Physical Bill PDF / Image
-                </h4>
-                {selectedEntry.invoiceUrl && (
-                  <a
-                    href={resolveAssetUrl(selectedEntry.invoiceUrl)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[10px] font-extrabold text-blue-600 hover:text-blue-500 hover:underline cursor-pointer"
-                  >
-                    Open Fullscreen ↗
-                  </a>
-                )}
-              </div>
-
-              <div className="flex-1 min-h-[400px] bg-white rounded-2xl overflow-hidden border border-slate-200 flex items-center justify-center relative shadow-sm">
-                {selectedEntry.invoiceUrl ? (
-                  selectedEntry.invoiceUrl.toLowerCase().startsWith('data:application/pdf') || selectedEntry.invoiceUrl.toLowerCase().endsWith('.pdf') ? (
-                    <iframe
-                      src={resolveAssetUrl(selectedEntry.invoiceUrl)}
-                      className="w-full h-full border-0"
-                      title="Supplier Invoice Preview"
-                    />
-                  ) : (
-                    <img
-                      src={resolveAssetUrl(selectedEntry.invoiceUrl)}
-                      alt="Supplier Invoice Preview"
-                      className="max-w-full max-h-full object-contain p-2"
-                    />
-                  )
-                ) : (
-                  <div className="text-center text-xs text-slate-450 font-semibold p-6 select-none">
-                    No supporting physical supplier bill document uploaded for this entry.
+                {/* Spell-out & signature */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 text-[9.5px] text-black pt-4 border-t border-slate-300">
+                  <div className="md:col-span-7 space-y-2">
+                    <div>
+                      <p className="text-slate-500 font-semibold uppercase select-none">Amount in Words ({activeCurrency} Speller):</p>
+                      <p className="font-extrabold text-black pr-2">{selectedPo.amountInWords || ''}</p>
+                    </div>
+                    {activeCompany.bankName && (
+                      <div className="pt-2 border-t border-slate-200/60 mt-2 space-y-0.5">
+                        <p className="text-[#002e6e] font-bold uppercase select-none">Payment Bank Details:</p>
+                        <p><span className="text-slate-500">A/c Holder:</span> {activeCompany.accountHolderName}</p>
+                        <p><span className="text-slate-500">Bank:</span> {activeCompany.bankName} | <span className="text-slate-500">A/c No:</span> {activeCompany.accountNumber}</p>
+                        <p><span className="text-slate-500">IFS Code:</span> {activeCompany.ifscCode}</p>
+                      </div>
+                    )}
                   </div>
-                )}
+
+                  <div className="md:col-span-5 flex flex-col justify-end space-y-1 pl-4 border-l border-slate-200">
+                    <p className="text-slate-500 font-bold uppercase select-none mb-1">Corporate Authorizations</p>
+                    <p className="text-[#333333]"><span className="text-slate-400 select-none">Authorized Signatory</span></p>
+                    <div className="border-t border-dashed border-slate-400 mt-4 pt-1 w-32 text-center text-slate-500 italic select-none">
+                      {activeCompany.companyName || 'Procurement Seal'}
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Footer Buttons */}
+              <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-slate-200">
+                <button
+                  disabled={downloadingPoId === selectedPo._id}
+                  onClick={() => downloadPO(selectedPo._id, selectedPo.poNumber)}
+                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer transition-colors shadow-sm flex items-center gap-2 disabled:opacity-50"
+                >
+                  {downloadingPoId === selectedPo._id ? (
+                    <Loader2 size={13} className="animate-spin" />
+                  ) : (
+                    <Download size={13} />
+                  )}
+                  Download PDF
+                </button>
+                <button
+                  onClick={() => {
+                    setShowPoPreviewModal(false);
+                    setSelectedPo(null);
+                  }}
+                  className="px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-500 hover:text-slate-700 text-xs font-semibold cursor-pointer transition-colors bg-white"
+                >
+                  Close Preview
+                </button>
+              </div>
+
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ================= MODAL: PURCHASE ENTRY SPECS VIEWER ================= */}
+      {
+        showEntryPreviewModal && selectedEntry && (() => {
+          const activeCompany = selectedEntry.companyId && typeof selectedEntry.companyId === 'object'
+            ? selectedEntry.companyId
+            : (companyProfiles.find(p => p._id === selectedEntry.companyId) || companyProfiles[0] || {});
+
+          return (
+            <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-start justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in">
+              <div className="w-full max-w-5xl bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl relative my-8">
+
+                <button
+                  onClick={() => {
+                    setShowEntryPreviewModal(false);
+                    setSelectedEntry(null);
+                  }}
+                  className="absolute top-6 right-6 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer p-1.5 hover:bg-slate-105 rounded-lg"
+                >
+                  <X size={20} />
+                </button>
+
+                <div className="pb-2 mb-6">
+
+                  <h3 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                    <Landmark size={20} className="text-blue-500" />
+                    Goods Inward Specification Auditor
+                  </h3>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch text-slate-800">
+
+                  {/* LEFT SIDE: ASSETS SPECS AND AUDIT INFORMATION */}
+                  <div className="lg:col-span-6 space-y-6">
+
+                    {/* Meta details card */}
+                    <div className="bg-slate-50 border border-slate-200 p-5 rounded-2xl space-y-3 shadow-sm">
+                      <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider pb-1">Purchase Details</h4>
+
+                      <div className="grid grid-cols-2 gap-4 text-xs">
+                        <div>
+                          <p className="text-slate-500 font-medium">Voucher Number</p>
+                          <p className="font-extrabold text-blue-600 mt-0.5">{selectedEntry.purchaseVoucherNumber || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-500 font-medium">Voucher Date</p>
+                          <p className="font-extrabold text-slate-800 mt-0.5">
+                            {selectedEntry.purchaseDate ? new Date(selectedEntry.purchaseDate).toLocaleDateString('en-GB') : 'N/A'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-slate-500 font-medium">Supplier Reference Invoice</p>
+                          <p className="font-extrabold text-slate-850 mt-0.5">#{selectedEntry.invoiceNumber} ({selectedEntry.invoiceDate ? new Date(selectedEntry.invoiceDate).toLocaleDateString('en-GB') : 'N/A'})</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-500 font-medium">Company Profile</p>
+                          <p className="font-extrabold text-slate-800 mt-0.5">{activeCompany.companyName || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-500 font-medium">Supplier Name</p>
+                          <p className="font-extrabold text-slate-800 mt-0.5">{selectedEntry.supplierName || selectedEntry.vendor?.name || 'N/A'}</p>
+                        </div>
+                        {selectedEntry.supplierGSTIN && (
+                          <div>
+                            <p className="text-slate-505 font-medium">Supplier GSTIN</p>
+                            <p className="font-extrabold text-slate-800 mt-0.5">{selectedEntry.supplierGSTIN}</p>
+                          </div>
+                        )}
+                        <div>
+                          <p className="text-slate-505 font-medium">Linked PO Reference</p>
+                          <p className="font-semibold text-blue-600 mt-0.5">{selectedEntry.poRef?.poNumber || 'Direct Purchase / No PO'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-550 font-medium">Payment Due Date</p>
+                          <p className="font-semibold text-slate-700 mt-0.5">
+                            {selectedEntry.dueDate ? new Date(selectedEntry.dueDate).toLocaleDateString('en-GB') : 'N/A'}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Financial Ledger Audit */}
+                    <div className="bg-slate-50 border border-slate-200 p-5 rounded-2xl space-y-3 shadow-sm">
+                      <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider pb-1">Financial Allocation Audit</h4>
+
+                      <div className="grid grid-cols-3 gap-4 text-center">
+                        <div className="bg-white border border-slate-200 p-3 rounded-xl shadow-sm">
+                          <p className="text-[10px] text-slate-500 font-bold uppercase">Total Bill Amt</p>
+                          <p className="font-black text-slate-900 text-sm mt-1">{currencySymbol}{(selectedEntry.grandTotal || selectedEntry.totalAmount || 0).toLocaleString()}</p>
+                        </div>
+                        <div className="bg-white border border-slate-200 p-3 rounded-xl shadow-sm">
+                          <p className="text-[10px] text-slate-500 font-bold uppercase">Paid amount</p>
+                          <p className="font-black text-emerald-600 text-sm mt-1">{currencySymbol}{(selectedEntry.amountPaid || 0).toLocaleString()}</p>
+                        </div>
+                        <div className="bg-white border border-slate-200 p-3 rounded-xl shadow-sm">
+                          <p className="text-[10px] text-slate-500 font-bold uppercase">Outstanding</p>
+                          <p className={`font-black text-sm mt-1 ${selectedEntry.amountDue > 0 ? 'text-red-600' : 'text-emerald-700'}`}>
+                            {currencySymbol}{(selectedEntry.amountDue || 0).toLocaleString()}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2 text-xs pt-2 text-slate-600">
+                        <div className="flex justify-between">
+                          <span>Payment Status:</span>
+                          <span className={`inline-flex text-[9px] font-black px-2 py-0.5 rounded-full border ${selectedEntry.paymentStatus === 'Paid'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : selectedEntry.paymentStatus === 'Partial'
+                              ? 'bg-amber-50 text-amber-700 border-amber-200'
+                              : 'bg-red-50 text-red-700 border-red-200'
+                            }`}>
+                            {selectedEntry.paymentStatus}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Payment Mode:</span>
+                          <span className="font-bold text-slate-800">{selectedEntry.paymentMode || 'Cash'}</span>
+                        </div>
+                        {selectedEntry.paymentReferenceNumber && (
+                          <div className="flex justify-between">
+                            <span>Ref Reference Number:</span>
+                            <span className="font-mono text-slate-800">{selectedEntry.paymentReferenceNumber}</span>
+                          </div>
+                        )}
+                        {(selectedEntry.additionalChargesTotal > 0) && (
+                          <div className="flex justify-between border-t border-slate-200 pt-2">
+                            <span>Additional Charges total:</span>
+                            <span className="font-bold text-slate-805">{currencySymbol}{(selectedEntry.additionalChargesTotal || 0).toLocaleString()}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Acquired Assets Specs Breakdown */}
+                    <div className="bg-slate-50 border border-slate-200 p-5 rounded-2xl space-y-3 shadow-sm">
+                      <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider pb-1">Acquired Assets Specifications</h4>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse border border-slate-200 text-xs">
+                          <thead>
+                            <tr className="bg-slate-100 text-slate-600 uppercase text-[9px] font-bold tracking-wider border-b border-slate-200">
+                              <th className="p-3">Asset Description</th>
+                              <th className="p-3 text-center">Acquired Qty</th>
+                              <th className="p-3 text-right">Acquisition Unit cost</th>
+                              <th className="p-3 text-right">Net Value</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200 text-slate-700 bg-white">
+                            {(selectedEntry.items || []).map((item, index) => {
+                              return (
+                                <tr key={index} className="hover:bg-slate-55">
+                                  <td className="p-3 leading-tight">
+                                    <p className="font-semibold text-slate-900">{item.name}</p>
+                                    <p className="text-[9px] text-slate-450 font-mono mt-0.5">Code: {item.code || 'N/A'}</p>
+                                  </td>
+                                  <td className="p-3 text-center font-bold text-slate-600">
+                                    {item.quantity} {item.unit || 'Pcs'}
+                                  </td>
+                                  <td className="p-3 text-right font-bold text-slate-900">
+                                    <p>{currencySymbol}{(item.price || 0).toLocaleString()}</p>
+                                    {item.discountValue > 0 && (
+                                      <p className="text-[9px] text-red-500 font-normal">Discount: -{currencySymbol}{(item.discountAmount || 0).toLocaleString()}</p>
+                                    )}
+                                  </td>
+                                  <td className="p-3 text-right font-black text-slate-950">
+                                    {currencySymbol}{(item.totalItemAmount || 0).toLocaleString()}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                  </div>
+
+                  {/* RIGHT SIDE: CORRESPONDING SUPPLIER INVOICE DOCUMENT PREVIEW */}
+                  <div className="lg:col-span-6 flex flex-col space-y-4">
+                    <div className="flex items-center justify-between text-slate-800">
+                      <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <FileText className="text-blue-500" size={14} /> Supporting Physical Bill PDF / Image
+                      </h4>
+                      {selectedEntry.invoiceUrl && (
+                        <a
+                          href={resolveAssetUrl(selectedEntry.invoiceUrl)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[10px] font-extrabold text-blue-600 hover:text-blue-500 hover:underline cursor-pointer"
+                        >
+                          Open Fullscreen ↗
+                        </a>
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-h-[400px] bg-white rounded-2xl overflow-hidden border border-slate-200 flex items-center justify-center relative shadow-sm">
+                      {selectedEntry.invoiceUrl ? (
+                        selectedEntry.invoiceUrl.toLowerCase().startsWith('data:application/pdf') || selectedEntry.invoiceUrl.toLowerCase().endsWith('.pdf') ? (
+                          <iframe
+                            src={resolveAssetUrl(selectedEntry.invoiceUrl)}
+                            className="w-full h-full border-0"
+                            title="Supplier Invoice Preview"
+                          />
+                        ) : (
+                          <img
+                            src={resolveAssetUrl(selectedEntry.invoiceUrl)}
+                            alt="Supplier Invoice Preview"
+                            className="max-w-full max-h-full object-contain p-2"
+                          />
+                        )
+                      ) : (
+                        <div className="text-center text-xs text-slate-450 font-semibold p-6 select-none">
+                          No supporting physical supplier bill document uploaded for this entry.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                </div>
+
+                <div className="flex justify-end gap-3 mt-6 pt-2">
+                  <button
+                    disabled={downloadingPvId === selectedEntry._id}
+                    onClick={() => downloadVoucherPDF(selectedEntry._id, selectedEntry.purchaseVoucherNumber)}
+                    className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer transition-colors shadow-sm flex items-center gap-2 disabled:opacity-50"
+                  >
+                    {downloadingPvId === selectedEntry._id ? (
+                      <Loader2 size={13} className="animate-spin" />
+                    ) : (
+                      <Download size={13} />
+                    )}
+                    Download PDF
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowEntryPreviewModal(false);
+                      setSelectedEntry(null);
+                    }}
+                    className="px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-500 hover:text-slate-750 text-xs font-semibold cursor-pointer transition-colors bg-white animate-fade-in"
+                  >
+                    Close Specs Auditor
+                  </button>
+                </div>
+
               </div>
             </div>
+          );
+        })()
+      }
 
-          </div>
+      {/* ================= MODAL: VENDOR DETAILS & ALL TRANSACTIONS ================= */}
+      {showVendorDetailsModal && vendorDetailsData?.vendor && (() => {
+        const ven = vendorDetailsData.vendor;
+        const summary = vendorDetailsData.summary || {};
+        const venOrders = vendorDetailsData.purchaseOrders || [];
+        const venExpenses = vendorDetailsData.expenses || [];
 
-          <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-slate-200">
-            <button
-              disabled={downloadingPvId === selectedEntry._id}
-              onClick={() => downloadVoucherPDF(selectedEntry._id, selectedEntry.purchaseVoucherNumber)}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer transition-colors shadow-sm flex items-center gap-2 disabled:opacity-50"
-            >
-              {downloadingPvId === selectedEntry._id ? (
-                <Loader2 size={13} className="animate-spin" />
-              ) : (
-                <Download size={13} />
-              )}
-              Download PDF
-            </button>
-            <button
-              onClick={() => {
-                setShowEntryPreviewModal(false);
-                setSelectedEntry(null);
-              }}
-              className="px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-500 hover:text-slate-750 text-xs font-semibold cursor-pointer transition-colors bg-white animate-fade-in"
-            >
-              Close Specs Auditor
-            </button>
-          </div>
+        return (
+          <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-start justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in">
+            <div className="w-full max-w-5xl bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl relative my-8 text-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowVendorDetailsModal(false);
+                  setVendorDetailsData(null);
+                }}
+                className="absolute top-6 right-6 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer p-1.5 hover:bg-slate-100 rounded-lg"
+              >
+                <X size={20} />
+              </button>
 
-        </div>
-      </div>
-    );
-  })()
-}
-
-{/* ================= MODAL: SUPPLIER AUDIT LEDGER TRANSACTION STATEMENT ================= */ }
-{
-  showLedgerModal && selectedVendorForLedger && (
-    <div className="fixed inset-0 bg-slate-955 /80 backdrop-blur-sm z-50 flex items-start justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in">
-      <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl relative my-8">
-
-        <button
-          onClick={() => {
-            setShowLedgerModal(false);
-            setSelectedVendorForLedger(null);
-            setLedgerData([]);
-          }}
-          className="absolute top-6 right-6 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer p-1.5 hover:bg-slate-100 rounded-lg animate-fade-in"
-        >
-          <X size={20} />
-        </button>
-
-        <div className="pb-4 mb-6 border-b border-slate-200">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2.5 h-2.5 bg-blue-500 rounded-full animate-pulse"></span>
-            <span className="text-[10px] font-bold text-blue-500 uppercase tracking-widest">REAL-TIME DOUBLE-ENTRY GENERAL LEDGER AUDITOR</span>
-          </div>
-          <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-            <BookOpen size={18} className="text-blue-500" />
-            Supplier Audit Ledger: {selectedVendorForLedger.name}
-          </h3>
-          <p className="text-[11px] text-slate-500 mt-1 font-semibold">GSTIN: {selectedVendorForLedger.gstNumber || 'N/A'} • Address: {selectedVendorForLedger.address || 'N/A'}</p>
-        </div>
-
-        {ledgerLoading ? (
-          <div className="text-slate-500 text-center py-16">
-            <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4 font-bold"></div>
-            <p className="text-xs font-bold tracking-wide text-slate-500 mt-2">Reassembling supplier ledger transactions...</p>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="overflow-hidden border border-slate-200 rounded-2xl bg-white">
-              <table className="w-full text-left border-collapse text-xs text-slate-700">
-                <thead>
-                  <tr className="bg-slate-100 text-[10px] font-bold text-slate-505 border-b border-slate-205 uppercase tracking-wider">
-                    <th className="p-3.5">Transaction Date</th>
-                    <th className="p-3.5">Voucher Reference</th>
-                    <th className="p-3.5">Description</th>
-                    <th className="p-3.5 text-right">Debit (Payments Out)</th>
-                    <th className="p-3.5 text-right">Credit (Purchases In)</th>
-                    <th className="p-3.5 text-right bg-slate-100">Running Balance (Owed)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 text-slate-700 bg-white">
-                  {ledgerData.length === 0 ? (
-                    <tr>
-                      <td colSpan="6" className="text-center py-12 text-slate-550 font-bold">
-                        No ledger transactions logged yet for this vendor partner.
-                      </td>
-                    </tr>
-                  ) : (
-                    ledgerData.map((item, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50">
-                        <td className="p-3.5 font-semibold text-slate-500">
-                          {new Date(item.date).toLocaleDateString('en-GB')}
-                        </td>
-                        <td className="p-3.5 font-bold text-blue-600">{item.voucherNo}</td>
-                        <td className="p-3.5 text-slate-500 font-medium">{item.notes}</td>
-                        <td className="p-3.5 text-right font-extrabold text-emerald-600">
-                          {item.debit > 0 ? `${currencySymbol}${item.debit.toLocaleString()}` : '—'}
-                        </td>
-                        <td className="p-3.5 text-right font-extrabold text-red-650">
-                          {item.credit > 0 ? `${currencySymbol}${item.credit.toLocaleString()}` : '—'}
-                        </td>
-                        <td className="p-3.5 text-right font-black text-slate-900 bg-slate-50">
-                          {currencySymbol}{item.balance.toLocaleString()}
-                        </td>
-                      </tr>
-                    ))
+              <div className="pb-4 mb-6 border-b border-slate-200">
+                <div className="flex flex-wrap items-center gap-2 mb-1">
+                  <Building size={18} className="text-blue-600" />
+                  <h3 className="text-xl font-black text-slate-900">{ven.name}</h3>
+                  {ven.category && (
+                    <span className="text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full">
+                      {ven.category}
+                    </span>
                   )}
-                </tbody>
-              </table>
-            </div>
+                </div>
+                <p className="text-xs text-slate-500 font-medium">
+                  Complete vendor profile, address, compliance certificates, and transaction history
+                </p>
+              </div>
 
-            <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex items-center justify-between text-xs">
-              <span className="text-slate-600 font-bold">CURRENT TOTAL OUTSTANDING LIABILITY</span>
-              <span className="text-sm font-black text-red-650">
-                {currencySymbol}{(ledgerData[ledgerData.length - 1]?.balance || 0).toLocaleString()}/-
-              </span>
+              {vendorDetailsLoading ? (
+                <div className="text-slate-500 text-center py-20">
+                  <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                  <p className="text-xs font-bold tracking-wide text-slate-500">Loading vendor profile and transactions...</p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Transaction KPIs */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Billed</span>
+                      <p className="text-lg font-black text-slate-900 mt-1">{currencySymbol}{(summary.totalBilled || 0).toLocaleString()}</p>
+                      <span className="text-[10px] text-slate-500">{summary.purchaseEntryCount || 0} purchase bills</span>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Paid</span>
+                      <p className="text-lg font-black text-emerald-600 mt-1">{currencySymbol}{(summary.totalPaid || 0).toLocaleString()}</p>
+                      <span className="text-[10px] text-slate-500">Settled via vouchers</span>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Outstanding Due</span>
+                      <p className={`text-lg font-black mt-1 ${(summary.totalDue || 0) > 0 ? 'text-red-600' : 'text-emerald-700'}`}>
+                        {currencySymbol}{(summary.totalDue || 0).toLocaleString()}
+                      </p>
+                      <span className="text-[10px] text-slate-500">Remaining payable</span>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Transactions</span>
+                      <p className="text-lg font-black text-blue-600 mt-1">{summary.totalTransactions || 0}</p>
+                      <span className="text-[10px] text-slate-500">{summary.purchaseOrderCount || 0} POs • {summary.expenseCount || 0} expenses</span>
+                    </div>
+                  </div>
+
+                  {/* Vendor Profile, Address, Bank & Certifications */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+                      <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">Vendor Contact & Address Details</h4>
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Contact Person</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{ven.contactPerson || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Category</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{ven.category || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Email</p>
+                          <p className="font-bold text-slate-800 mt-0.5 break-all">{ven.email || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Phone</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{ven.phone || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">GSTIN</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{ven.gstNumber || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Type of Payment</p>
+                          <p className="font-bold text-slate-800 mt-0.5">
+                            {ven.paymentTerms && !['COD', 'Net 15', 'Net 30', 'Net 60'].includes(ven.paymentTerms) ? ven.paymentTerms : 'N/A'}
+                          </p>
+                        </div>
+                        <div className="col-span-2">
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Street / Billing Address</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{ven.address || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">City</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{ven.city || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">State</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{ven.state || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Country</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{ven.country || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Pincode</p>
+                          <p className="font-bold text-slate-800 mt-0.5">{ven.pincode || 'N/A'}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-6">
+                      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+                        <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">Bank Account Details</h4>
+                        <div className="grid grid-cols-2 gap-3 text-xs">
+                          <div>
+                            <p className="text-slate-400 font-semibold text-[10px] uppercase">Account Holder</p>
+                            <p className="font-bold text-slate-800 mt-0.5">{ven.accountHolderName || 'N/A'}</p>
+                          </div>
+                          <div>
+                            <p className="text-slate-400 font-semibold text-[10px] uppercase">Bank Name</p>
+                            <p className="font-bold text-slate-800 mt-0.5">{ven.bankName || 'N/A'}</p>
+                          </div>
+                          <div>
+                            <p className="text-slate-400 font-semibold text-[10px] uppercase">Account Number</p>
+                            <p className="font-bold text-slate-800 mt-0.5 font-mono">{ven.accountNumber || 'N/A'}</p>
+                          </div>
+                          <div>
+                            <p className="text-slate-400 font-semibold text-[10px] uppercase">IFSC Code</p>
+                            <p className="font-bold text-slate-800 mt-0.5 font-mono">{ven.ifscCode || 'N/A'}</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+                        <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">Certifications</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                          {VENDOR_CERTIFICATIONS.map((cert) => (
+                            <div key={cert.key} className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
+                              <span className="font-semibold text-slate-700 text-[11px] truncate">{cert.label}</span>
+                              {ven[cert.urlKey] ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleViewDocument(ven[cert.urlKey], `${ven.name} — ${cert.label}`)}
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg cursor-pointer shrink-0"
+                                >
+                                  <Eye size={11} />
+                                  View
+                                </button>
+                              ) : (
+                                <span className="text-[10px] font-semibold text-slate-400 shrink-0">Not Uploaded</span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Purchase Orders Table (shown if vendor has POs) */}
+                  {venOrders.length > 0 && (
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">Purchase Orders ({venOrders.length})</h4>
+                      <div className="overflow-x-auto border border-slate-200 rounded-2xl bg-white">
+                        <table className="w-full text-left border-collapse text-xs text-slate-700">
+                          <thead>
+                            <tr className="bg-slate-100 text-[10px] font-bold text-slate-500 border-b border-slate-200 uppercase tracking-wider">
+                              <th className="p-3">PO Number</th>
+                              <th className="p-3">Date</th>
+                              <th className="p-3 text-right">Tax</th>
+                              <th className="p-3 text-right">Total Amount</th>
+                              <th className="p-3">Status</th>
+                              <th className="p-3 text-right">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200">
+                            {venOrders.map((po) => (
+                              <tr key={po._id} className="hover:bg-slate-50">
+                                <td className="p-3 font-bold text-blue-600">{po.poNumber}</td>
+                                <td className="p-3 text-slate-500">{new Date(po.createdAt).toLocaleDateString('en-GB')}</td>
+                                <td className="p-3 text-right text-slate-600">{currencySymbol}{(po.taxAmount || 0).toLocaleString()}</td>
+                                <td className="p-3 text-right font-bold text-slate-900">{currencySymbol}{(po.totalAmount || 0).toLocaleString()}</td>
+                                <td className="p-3 font-semibold">{po.status}</td>
+                                <td className="p-3 text-right">
+                                  <button
+                                    type="button"
+                                    onClick={() => downloadPO(po._id, po.poNumber)}
+                                    className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
+                                  >
+                                    Download PO
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Expenses paid to vendor name (shown if any match) */}
+                  {venExpenses.length > 0 && (
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">Direct Expenses Logged ({venExpenses.length})</h4>
+                      <div className="overflow-x-auto border border-slate-200 rounded-2xl bg-white">
+                        <table className="w-full text-left border-collapse text-xs text-slate-700">
+                          <thead>
+                            <tr className="bg-slate-100 text-[10px] font-bold text-slate-500 border-b border-slate-200 uppercase tracking-wider">
+                              <th className="p-3">Title</th>
+                              <th className="p-3">Category</th>
+                              <th className="p-3">Date</th>
+                              <th className="p-3">Payment Method</th>
+                              <th className="p-3 text-right">Amount</th>
+                              <th className="p-3">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200">
+                            {venExpenses.map((exp) => (
+                              <tr key={exp._id} className="hover:bg-slate-50">
+                                <td className="p-3 font-bold text-slate-800">{exp.title}</td>
+                                <td className="p-3 text-slate-600">{exp.category?.name || 'Uncategorized'}</td>
+                                <td className="p-3 text-slate-500">{new Date(exp.date).toLocaleDateString('en-GB')}</td>
+                                <td className="p-3 text-slate-600">{exp.paymentMethod}</td>
+                                <td className="p-3 text-right font-bold text-slate-900">{currencySymbol}{(exp.amount || 0).toLocaleString()}</td>
+                                <td className="p-3 font-semibold">{exp.paymentStatus}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+
+                </div>
+              )}
+
+              <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowVendorDetailsModal(false);
+                    setVendorDetailsData(null);
+                  }}
+                  className="px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-semibold cursor-pointer transition-colors bg-white"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ================= MODAL: SUPPLIER AUDIT LEDGER TRANSACTION STATEMENT ================= */}
+      {
+        showLedgerModal && selectedVendorForLedger && (
+          <div className="fixed inset-0 bg-slate-955 /80 backdrop-blur-sm z-50 flex items-start justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in">
+            <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl relative my-8">
+
+              <button
+                onClick={() => {
+                  setShowLedgerModal(false);
+                  setSelectedVendorForLedger(null);
+                  setLedgerData([]);
+                }}
+                className="absolute top-6 right-6 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer p-1.5 hover:bg-slate-100 rounded-lg animate-fade-in"
+              >
+                <X size={20} />
+              </button>
+
+              <div className="pb-4 mb-6 border-b border-slate-200">
+
+                <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                  <BookOpen size={18} className="text-blue-500" />
+                  Ledger: {selectedVendorForLedger.name}
+                </h3>
+              </div>
+
+              {ledgerLoading ? (
+                <div className="text-slate-500 text-center py-16">
+                  <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4 font-bold"></div>
+                  <p className="text-xs font-bold tracking-wide text-slate-500 mt-2">Reassembling supplier ledger transactions...</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="overflow-hidden border border-slate-200 rounded-2xl bg-white">
+                    <table className="w-full text-left border-collapse text-xs text-slate-700">
+                      <thead>
+                        <tr className="bg-slate-100 text-[10px] font-bold text-slate-505 border-b border-slate-205 uppercase tracking-wider">
+                          <th className="p-3.5">Transaction Date</th>
+                          <th className="p-3.5">Voucher Reference</th>
+                          <th className="p-3.5">Description</th>
+                          <th className="p-3.5 text-right">Debit (Payments Out)</th>
+                          <th className="p-3.5 text-right">Credit (Purchases In)</th>
+                          <th className="p-3.5 text-right bg-slate-100">Running Balance (Owed)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 text-slate-700 bg-white">
+                        {ledgerData.length === 0 ? (
+                          <tr>
+                            <td colSpan="6" className="text-center py-12 text-slate-550 font-bold">
+                              No ledger transactions logged yet for this vendor partner.
+                            </td>
+                          </tr>
+                        ) : (
+                          ledgerData.map((item, idx) => (
+                            <tr key={idx} className="hover:bg-slate-50">
+                              <td className="p-3.5 font-semibold text-slate-500">
+                                {new Date(item.date).toLocaleDateString('en-GB')}
+                              </td>
+                              <td className="p-3.5 font-bold text-blue-600">{item.voucherNo}</td>
+                              <td className="p-3.5 text-slate-500 font-medium">{item.notes}</td>
+                              <td className="p-3.5 text-right font-extrabold text-emerald-600">
+                                {item.debit > 0 ? `${currencySymbol}${item.debit.toLocaleString()}` : '—'}
+                              </td>
+                              <td className="p-3.5 text-right font-extrabold text-red-650">
+                                {item.credit > 0 ? `${currencySymbol}${item.credit.toLocaleString()}` : '—'}
+                              </td>
+                              <td className="p-3.5 text-right font-black text-slate-900 bg-slate-50">
+                                {currencySymbol}{item.balance.toLocaleString()}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex items-center justify-between text-xs">
+                    <span className="text-slate-600 font-bold">CURRENT TOTAL OUTSTANDING LIABILITY</span>
+                    <span className="text-sm font-black text-red-650">
+                      {currencySymbol}{(ledgerData[ledgerData.length - 1]?.balance || 0).toLocaleString()}/-
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-slate-200">
+                <button
+                  onClick={() => {
+                    setShowLedgerModal(false);
+                    setSelectedVendorForLedger(null);
+                    setLedgerData([]);
+                  }}
+                  className="px-5 py-2.5 rounded-xl border border-slate-850 hover:bg-slate-800 text-slate-400 hover:text-slate-200 text-xs font-semibold cursor-pointer"
+                >
+                  Close Statement
+                </button>
+              </div>
+
             </div>
           </div>
         )}
-
-        <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-slate-200">
-          <button
-            onClick={() => {
-              setShowLedgerModal(false);
-              setSelectedVendorForLedger(null);
-              setLedgerData([]);
-            }}
-            className="px-5 py-2.5 rounded-xl border border-slate-850 hover:bg-slate-800 text-slate-400 hover:text-slate-200 text-xs font-semibold cursor-pointer"
-          >
-            Close Statement
-          </button>
-        </div>
-
-      </div>
-    </div>
-  )}
     </div>
   );
 };

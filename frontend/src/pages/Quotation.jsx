@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import API from '../services/api';
+import { showAlert, showConfirm } from '../components/ModalDialog';
 import {
   Plus,
   Search,
@@ -184,14 +185,14 @@ const Quotation = () => {
   const handleFormSubmit = async (e) => {
     e.preventDefault();
     if (!formVendor || !formDate || !formValidUntil) {
-      alert('Please fill out all fields.');
+      showAlert('Please fill out all fields.');
       return;
     }
 
     // Verify all item details are correct
     for (let item of formItems) {
       if (!item.service || !item.rate || Number(item.rate) <= 0) {
-        alert('Please provide valid descriptions and rates for all items.');
+        showAlert('Please provide valid descriptions and rates for all items.');
         return;
       }
     }
@@ -210,7 +211,7 @@ const Quotation = () => {
       });
       computed = res.data;
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to compute quotation totals.');
+      showAlert(err.response?.data?.message || 'Failed to compute quotation totals.');
       return;
     }
 
@@ -276,8 +277,14 @@ const Quotation = () => {
   };
 
   // Handle deletion of quotation
-  const handleDeleteQuote = (id) => {
-    if (window.confirm(`Are you sure you want to delete quotation ${id}?`)) {
+  const handleDeleteQuote = async (id) => {
+    const confirmed = await showConfirm({
+      title: 'Delete Quotation',
+      message: `Are you sure you want to delete quotation ${id}?`,
+      confirmText: 'Delete',
+      variant: 'danger',
+    });
+    if (confirmed) {
       setQuotations(prev => prev.filter(q => q.id !== id));
       setDropdownIndex(null);
       // Adjust pagination page if necessary
@@ -836,7 +843,7 @@ const Quotation = () => {
                   value={formClientAddress}
                   onChange={(e) => setFormClientAddress(e.target.value)}
                   rows="2"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#0b5c3a] focus:bg-white dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100 dark:focus:border-emerald-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#0b5c3a] focus:bg-white dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100 dark:focus:border-emerald-500 resize-none"
                   placeholder="Enter client address"
                 />
               </div>
@@ -1269,8 +1276,12 @@ const Quotation = () => {
                 
                 <div className="flex gap-3">
                   <button
-                    onClick={() => {
-                      alert('PDF print request compiled successfully! Ready for printing.');
+                    onClick={async () => {
+                      await showAlert({
+                        title: 'Print Ready',
+                        message: 'PDF print request compiled successfully! Ready for printing.',
+                        variant: 'success',
+                      });
                       window.print();
                     }}
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 border border-slate-200 hover:bg-slate-100 rounded-xl text-slate-500 text-xs font-semibold cursor-pointer dark:border-slate-700 dark:hover:bg-slate-700 dark:text-slate-350 transition-colors"

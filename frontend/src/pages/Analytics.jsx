@@ -43,7 +43,7 @@ const Analytics = () => {
   const [timePeriod, setTimePeriod] = useState('All Time');
   const [txFilter, setTxFilter] = useState('All'); // All | Inflow | Outflow
   const [searchTerm, setSearchTerm] = useState('');
-  
+
   const [companyId, setCompanyId] = useState(() => localStorage.getItem('selectedCompanyId') || '');
   const [companyProfiles, setCompanyProfiles] = useState([]);
   const [stats, setStats] = useState({
@@ -114,7 +114,7 @@ const Analytics = () => {
 
   return (
     <div className="flex-1 bg-[#F8FAFC] text-slate-800 w-full max-w-full">
-      
+
       {/* ── TOP HEADER SECTION ─────────────────────────────────── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-8 border-b border-slate-200/80 pb-6">
         <div>
@@ -156,7 +156,7 @@ const Analytics = () => {
 
       {/* ── KPI FOUR-CARDS GRID ─────────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        
+
         {/* Total Inflow Card */}
         <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6 relative hover:border-blue-500/20 hover:shadow-md transition-all duration-300">
           <div className="flex items-center justify-between mb-4">
@@ -170,9 +170,8 @@ const Analytics = () => {
             )}
           </h2>
           <div className="flex items-center gap-1.5 mt-2">
-            <div className={`flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-              stats.inflowGrowth >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
-            }`}>
+            <div className={`flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${stats.inflowGrowth >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+              }`}>
               {stats.inflowGrowth >= 0 ? <ArrowUpRight size={10} /> : <ArrowDownLeft size={10} />}
               {Math.abs(stats.inflowGrowth)}%
             </div>
@@ -193,9 +192,8 @@ const Analytics = () => {
             )}
           </h2>
           <div className="flex items-center gap-1.5 mt-2">
-            <div className={`flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-              stats.outflowGrowth <= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
-            }`}>
+            <div className={`flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${stats.outflowGrowth <= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+              }`}>
               {stats.outflowGrowth > 0 ? <ArrowUpRight size={10} /> : <ArrowDownLeft size={10} />}
               {Math.abs(stats.outflowGrowth)}%
             </div>
@@ -216,9 +214,8 @@ const Analytics = () => {
             )}
           </h2>
           <div className="flex items-center gap-1.5 mt-2">
-            <div className={`flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-              stats.netGrowth >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
-            }`}>
+            <div className={`flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${stats.netGrowth >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+              }`}>
               {stats.netGrowth >= 0 ? <ArrowUpRight size={10} /> : <ArrowDownLeft size={10} />}
               {Math.abs(stats.netGrowth)}%
             </div>
@@ -247,7 +244,7 @@ const Analytics = () => {
 
       {/* ── MIDDLE CHART & SUMMARY SECTION ─────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
-        
+
         {/* Composed Cash Flow Overview (Line & Stacked Bars) */}
         <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6 lg:col-span-2 flex flex-col">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -255,19 +252,18 @@ const Analytics = () => {
               <h3 className="font-extrabold text-sm text-slate-900">Cash Flow Overview</h3>
               <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">Bi-directional consolidated ledger tracking</p>
             </div>
-            
+
             <div className="flex items-center gap-1 bg-slate-50 border border-slate-200/80 p-0.5 rounded-lg select-none">
               {['Day', 'Week', 'Month', 'Year'].map(tab => (
                 <button
                   key={tab}
                   onClick={() => setTimePeriod(tab === 'Month' ? 'This Month' : tab === 'Year' ? 'This Year' : 'Last 30 Days')}
-                  className={`px-3 py-1 text-[10px] font-extrabold rounded-md cursor-pointer transition-all ${
-                    (tab === 'Month' && timePeriod === 'This Month') || 
-                    (tab === 'Year' && timePeriod === 'This Year') ||
-                    ((tab === 'Day' || tab === 'Week') && timePeriod === 'Last 30 Days')
-                      ? 'bg-white text-slate-800 shadow-sm border border-slate-200/40' 
+                  className={`px-3 py-1 text-[10px] font-extrabold rounded-md cursor-pointer transition-all ${(tab === 'Month' && timePeriod === 'This Month') ||
+                      (tab === 'Year' && timePeriod === 'This Year') ||
+                      ((tab === 'Day' || tab === 'Week') && timePeriod === 'Last 30 Days')
+                      ? 'bg-white text-slate-800 shadow-sm border border-slate-200/40'
                       : 'text-slate-400 hover:text-slate-700'
-                  }`}
+                    }`}
                 >
                   {tab}
                 </button>
@@ -287,8 +283,8 @@ const Analytics = () => {
                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
                 <XAxis dataKey="name" stroke="#94a3b8" fontSize={9} tickLine={false} axisLine={false} />
                 <YAxis stroke="#94a3b8" fontSize={9} tickLine={false} axisLine={false} />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', color: '#0f172a', borderRadius: '12px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.05)' }} 
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', color: '#0f172a', borderRadius: '12px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.05)' }}
                   formatter={(value) => `${currencySymbol}${Math.abs(Number(value)).toLocaleString()}`}
                 />
                 <Legend iconType="circle" wrapperStyle={{ fontSize: 10, fontWeight: 'bold', color: '#64748b', marginTop: 10 }} />
@@ -302,7 +298,7 @@ const Analytics = () => {
 
         {/* Cash Flow Summary & Donut chart */}
         <div className="space-y-6 flex flex-col justify-between">
-          
+
           {/* Summary ledger breakdown */}
           <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6">
             <h3 className="font-extrabold text-sm text-slate-900 mb-4">Cash Flow Summary</h3>
@@ -324,7 +320,7 @@ const Analytics = () => {
                 <span>Net Cash Flow</span>
                 <span>{currencySymbol}{stats.netCashFlow.toLocaleString()}</span>
               </div>
-              
+
               <div className="mt-4 p-3 bg-blue-50/50 border border-blue-100 rounded-xl flex items-center justify-between text-blue-900 font-extrabold">
                 <span>Closing Balance</span>
                 <span>{currencySymbol}{stats.closingBalance.toLocaleString()}</span>
@@ -335,7 +331,7 @@ const Analytics = () => {
           {/* Inflow vs Outflow Donut */}
           <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6 flex-1 flex flex-col justify-between">
             <h3 className="font-extrabold text-sm text-slate-900 mb-3">Inflow vs Outflow</h3>
-            
+
             <div className="h-36 relative flex items-center justify-center">
               {donutData.length > 0 ? (
                 <>
@@ -379,7 +375,7 @@ const Analytics = () => {
                 <span>Outflow {donutData[1]?.pct || 0}%</span>
               </div>
             </div>
-            
+
             <button
               onClick={() => navigate('/reports')}
               className="mt-4 flex items-center justify-center gap-1.5 text-[11px] font-extrabold text-blue-600 hover:text-blue-500 transition-all group cursor-pointer"
@@ -393,7 +389,7 @@ const Analytics = () => {
 
       {/* ── BOTTOM TRANSACTIONS TABLE & TOP CATEGORIES SECTION ────── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
+
         {/* Recent Transactions Consolidated audit log (Left Column) */}
         <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6 lg:col-span-2 flex flex-col justify-between">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-slate-100 pb-4">
@@ -408,11 +404,10 @@ const Analytics = () => {
                 <button
                   key={tab}
                   onClick={() => setTxFilter(tab)}
-                  className={`px-3 py-1 rounded-md transition-all cursor-pointer ${
-                    txFilter === tab 
-                      ? 'bg-white text-slate-800 shadow-sm border border-slate-200/40' 
+                  className={`px-3 py-1 rounded-md transition-all cursor-pointer ${txFilter === tab
+                      ? 'bg-white text-slate-800 shadow-sm border border-slate-200/40'
                       : 'hover:text-slate-650'
-                  }`}
+                    }`}
                 >
                   {tab}
                 </button>
@@ -460,15 +455,14 @@ const Analytics = () => {
                   consolidatedTransactions.slice(0, 7).map((tx) => (
                     <tr key={tx.id} className="hover:bg-slate-50/30 transition-colors">
                       <td className="py-3.5 pr-4 flex items-center gap-3">
-                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold shadow-sm ${
-                          tx.type === 'Inflow' ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-rose-50 text-rose-600 border border-rose-100'
-                        }`}>
+                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold shadow-sm ${tx.type === 'Inflow' ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-rose-50 text-rose-600 border border-rose-100'
+                          }`}>
                           {tx.type === 'Inflow' ? '+' : '—'}
                         </div>
                         <div>
                           <p className="font-extrabold text-slate-800 truncate max-w-[150px] sm:max-w-[200px]">{tx.description}</p>
                           <p className="text-[10px] text-slate-400 mt-0.5 font-semibold flex items-center gap-1">
-                            {tx.category} • {tx.date.toLocaleDateString('en-GB')}
+                            {tx.category} • {tx.date ? new Date(tx.date).toLocaleDateString('en-GB') : '—'}
                           </p>
                         </div>
                       </td>
@@ -476,11 +470,10 @@ const Analytics = () => {
                         {tx.account}
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className={`inline-flex items-center text-[9px] font-black px-2 py-0.5 rounded-full border ${
-                          tx.status === 'Paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' :
-                          tx.status === 'Partial' ? 'bg-amber-50 text-amber-700 border-amber-100' :
-                          'bg-red-50 text-red-700 border-red-100'
-                        }`}>
+                        <span className={`inline-flex items-center text-[9px] font-black px-2 py-0.5 rounded-full border ${tx.status === 'Paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' :
+                            tx.status === 'Partial' ? 'bg-amber-50 text-amber-700 border-amber-100' :
+                              'bg-red-50 text-red-700 border-red-100'
+                          }`}>
                           {tx.status}
                         </span>
                       </td>
@@ -523,12 +516,12 @@ const Analytics = () => {
                 </div>
               ) : (
                 topCategories.map((cat, idx) => {
-                  const gradientClass = 
+                  const gradientClass =
                     idx === 0 ? 'from-rose-500 to-rose-450' :
-                    idx === 1 ? 'from-teal-500 to-teal-450' :
-                    idx === 2 ? 'from-amber-500 to-amber-450' :
-                    'from-indigo-500 to-indigo-450';
-                  
+                      idx === 1 ? 'from-teal-500 to-teal-450' :
+                        idx === 2 ? 'from-amber-500 to-amber-450' :
+                          'from-indigo-500 to-indigo-450';
+
                   return (
                     <div key={cat.name} className="space-y-2 group">
                       <div className="flex items-center justify-between text-xs font-bold text-slate-800">
@@ -543,10 +536,10 @@ const Analytics = () => {
                           <span className="text-[10px] text-slate-400 font-medium ml-1.5">{cat.pct}%</span>
                         </div>
                       </div>
-                      
+
                       {/* Gradient Progress Bar */}
                       <div className="h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200/20">
-                        <div 
+                        <div
                           className={`h-full rounded-full bg-gradient-to-r ${gradientClass} transition-all duration-500`}
                           style={{ width: `${cat.pct}%` }}
                         ></div>

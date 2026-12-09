@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Briefcase,
   ArrowRight,
+  ArrowLeft,
   Eye,
   EyeOff
 } from 'lucide-react';
@@ -17,6 +18,9 @@ const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+  const [isForgotMode, setIsForgotMode] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
 
   // Form State
   const [formData, setFormData] = useState({
@@ -51,6 +55,22 @@ const LoginPage = () => {
     }
   };
 
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccessMsg('');
+    setLoading(true);
+
+    try {
+      const res = await API.post('/auth/forgot-password', { email: forgotEmail });
+      setSuccessMsg(res.data?.message || 'Password reset email sent. Please check your inbox.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to send password reset email.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-slate-100 to-slate-200/80 overflow-hidden font-sans select-none">
 
@@ -79,7 +99,63 @@ const LoginPage = () => {
           </div>
         )}
 
-        {/* Authentication Form */}
+        {successMsg && (
+          <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-xs font-bold text-center">
+            {successMsg}
+          </div>
+        )}
+
+        {isForgotMode ? (
+          <form onSubmit={handleForgotSubmit} className="space-y-4">
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">
+                Account Email
+              </label>
+              <div className="relative">
+                <span className="absolute left-4 top-3.5 text-slate-400"><Mail size={16} /></span>
+                <input
+                  type="email"
+                  required
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  className="w-full bg-white border border-slate-200 rounded-xl pl-11 pr-4 py-3 text-slate-800 text-sm focus:outline-none focus:border-blue-500 transition-colors placeholder:text-slate-400"
+                  placeholder="Enter your registered email"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:via-indigo-500 hover:to-purple-500 text-white rounded-xl py-3.5 font-bold text-xs transition-all duration-200 cursor-pointer shadow-lg shadow-blue-500/20 hover:shadow-blue-500/40 flex items-center justify-center gap-2 mt-4"
+            >
+              {loading ? (
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+              ) : (
+                <>
+                  Send Reset Link
+                  <ArrowRight size={14} />
+                </>
+              )}
+            </button>
+
+            <div className="text-center pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsForgotMode(false);
+                  setError('');
+                  setSuccessMsg('');
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-blue-600 transition-colors cursor-pointer"
+              >
+                <ArrowLeft size={13} />
+                Back to Login
+              </button>
+            </div>
+          </form>
+        ) : (
+        /* Authentication Form */
         <form onSubmit={handleSubmit} className="space-y-4">
 
           {/* Registration fields removed */}
@@ -103,7 +179,21 @@ const LoginPage = () => {
 
           {/* Password input field */}
           <div>
-            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Access Password</label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Access Password</label>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsForgotMode(true);
+                  setForgotEmail(formData.email || '');
+                  setError('');
+                  setSuccessMsg('');
+                }}
+                className="text-[11px] font-bold text-blue-600 hover:text-blue-500 transition-colors cursor-pointer"
+              >
+                Forgot Password?
+              </button>
+            </div>
             <div className="relative">
               <span className="absolute left-4 top-3.5 text-slate-400"><Lock size={16} /></span>
               <input
@@ -143,6 +233,7 @@ const LoginPage = () => {
             )}
           </button>
         </form>
+        )}
       </div>
     </div>
   );

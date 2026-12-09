@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import API, { resolveAssetUrl } from '../services/api';
+import { showConfirm } from '../components/ModalDialog';
 import {
   Building,
   Plus,
@@ -183,7 +184,13 @@ const Company = () => {
   // Delete profile
   const handleDeleteProfile = async (id, e) => {
     e.stopPropagation();
-    if (!window.confirm('Are you sure you want to delete this company profile? Invoices previously generated under this company will fall back to default settings.')) return;
+    const confirmed = await showConfirm({
+      title: 'Delete Company Profile',
+      message: 'Are you sure you want to delete this company profile? Invoices previously generated under this company will fall back to default settings.',
+      confirmText: 'Delete',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       setError('');
       await API.delete(`/settings/${id}`);

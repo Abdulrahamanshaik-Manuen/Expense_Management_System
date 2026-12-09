@@ -8,6 +8,10 @@ const vendorSchema = new mongoose.Schema(
       required: true,
       unique: true,
     },
+    category: {
+      type: String,
+      trim: true,
+    },
     contactPerson: {
       type: String,
     },
@@ -21,12 +25,46 @@ const vendorSchema = new mongoose.Schema(
     address: {
       type: String,
     },
+    country: {
+      type: String,
+      trim: true,
+    },
+    state: {
+      type: String,
+      trim: true,
+    },
+    city: {
+      type: String,
+      trim: true,
+    },
+    pincode: {
+      type: String,
+      trim: true,
+    },
     gstNumber: {
+      type: String,
+      trime: true,
+    },
+    panNumner: {
+      type: String,
+      trim: true
+
+    },
+    gstCertificateUrl: {
+      type: String,
+    },
+    panCardUrl: {
+      type: String,
+    },
+    incorporationProofUrl: {
+      type: String,
+    },
+    msmeCertificateUrl: {
       type: String,
     },
     paymentTerms: {
       type: String,
-      default: 'Net 30',
+      default: '',
     },
     bankName: {
       type: String,

@@ -1,5 +1,6 @@
 import html2canvas from 'html2canvas-pro';
 import jsPDF from 'jspdf';
+import { showAlert } from '../components/ModalDialog';
 
 /**
  * Converts an img element's src to a base64 data URL by fetching it.
@@ -38,7 +39,7 @@ async function imgToBase64(imgEl) {
  */
 export async function capturePreviewAsPDF(element, filename = 'document', onStart, onEnd) {
   if (!element) {
-    alert('Preview element not found. Please open the preview first.');
+    showAlert('Preview element not found. Please open the preview first.');
     return;
   }
 
@@ -102,7 +103,7 @@ export async function capturePreviewAsPDF(element, filename = 'document', onStar
     pdf.save(`${filename}.pdf`);
   } catch (err) {
     console.error('PDF capture failed:', err);
-    alert(`Failed to generate PDF: ${err.message || 'Unknown error'}. Please try again.`);
+    showAlert(`Failed to generate PDF: ${err.message || 'Unknown error'}. Please try again.`);
   } finally {
     if (onEnd) onEnd();
   }

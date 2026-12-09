@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { capturePreviewAsPDF } from '../utils/capturePreviewAsPDF';
 import API, { resolveAssetUrl } from '../services/api';
+import { showAlert, showConfirm } from '../components/ModalDialog';
 import {
   Plus,
   Trash,
@@ -173,7 +174,7 @@ const Sales = () => {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.error('Download failed:', err);
-      alert(`Failed to download invoice as ${format.toUpperCase()}.`);
+      showAlert(`Failed to download invoice as ${format.toUpperCase()}.`);
     } finally {
       setDownloadingInvId(null);
     }
@@ -188,18 +189,24 @@ const Sales = () => {
       setShowAddProduct(false);
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Error creating product.');
+      showAlert(err.response?.data?.message || 'Error creating product.');
     }
   };
 
   // Delete product
   const handleDeleteProduct = async (prodId) => {
-    if (!window.confirm('Are you sure you want to delete this catalogue product?')) return;
+    const confirmed = await showConfirm({
+      title: 'Delete Product',
+      message: 'Are you sure you want to delete this catalogue product?',
+      confirmText: 'Delete',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await API.delete(`/products/${prodId}`);
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Error deleting product.');
+      showAlert(err.response?.data?.message || 'Error deleting product.');
     }
   };
 
@@ -255,7 +262,7 @@ const Sales = () => {
       setShowAddInvoice(false);
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Error compiling Sales Invoice.');
+      showAlert(err.response?.data?.message || 'Error compiling Sales Invoice.');
     } finally {
       setLoading(false);
     }
@@ -287,13 +294,19 @@ const Sales = () => {
   };
 
   const handleDeleteInvoice = async (invId) => {
-    if (!window.confirm('Are you sure you want to delete this invoice permanently?')) return;
+    const confirmed = await showConfirm({
+      title: 'Delete Invoice',
+      message: 'Are you sure you want to delete this invoice permanently?',
+      confirmText: 'Delete',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       setLoading(true);
       await API.delete(`/invoices/${invId}`);
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Error deleting invoice.');
+      showAlert(err.response?.data?.message || 'Error deleting invoice.');
     } finally {
       setLoading(false);
     }
@@ -320,7 +333,7 @@ const Sales = () => {
   const handleRecordSalesPayment = async (invId) => {
     const payVal = Number(payReceiptVal[invId]);
     if (isNaN(payVal) || payVal <= 0) {
-      alert('Please enter a valid paid amount.');
+      showAlert('Please enter a valid paid amount.');
       return;
     }
     try {
@@ -328,7 +341,7 @@ const Sales = () => {
       setPayReceiptVal(prev => ({ ...prev, [invId]: '' }));
       fetchData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Receipt tracking log failed.');
+      showAlert(err.response?.data?.message || 'Receipt tracking log failed.');
     }
   };
 
@@ -687,7 +700,7 @@ const Sales = () => {
                   value={prodForm.description}
                   onChange={(e) => setProdForm({ ...prodForm, description: e.target.value })}
                   rows="3"
-                  className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors"
+                  className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors resize-none"
                   placeholder="Specs, frameworks, deliverables..."
                 ></textarea>
               </div>

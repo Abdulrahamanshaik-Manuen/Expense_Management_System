@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { capturePreviewAsPDF } from '../utils/capturePreviewAsPDF';
 import API, { resolveAssetUrl } from '../services/api';
+import { showAlert } from '../components/ModalDialog';
 import {
   Search, 
   Calendar, 
@@ -174,7 +175,7 @@ const Reports = () => {
       link.parentNode.removeChild(link);
     } catch (err) {
       console.error('Download failed', err);
-      alert('Failed to generate or download the requested document format.');
+      showAlert('Failed to generate or download the requested document format.');
     } finally {
       setDownloadingId(null);
       setDownloadType(null);
@@ -197,7 +198,7 @@ const Reports = () => {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.error('Expense voucher download failed:', err);
-      alert('Failed to download Expense Voucher PDF.');
+      showAlert('Failed to download Expense Voucher PDF.');
     } finally {
       setDownloadingExpId(null);
     }
@@ -219,7 +220,7 @@ const Reports = () => {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.error('Voucher PDF download failed:', err);
-      alert('Failed to download Purchase Voucher PDF.');
+      showAlert('Failed to download Purchase Voucher PDF.');
     } finally {
       setDownloadingPvId(null);
     }

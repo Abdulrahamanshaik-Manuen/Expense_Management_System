@@ -1,6 +1,32 @@
+import mongoose from 'mongoose';
 import Expense from '../models/Expense.js';
+import ExpenseCategory from '../models/ExpenseCategory.js';
 import { generateExpenseVoucherBuffer } from '../utils/generateInvoice.js';
 import { priceToWords } from '../utils/calculations.js';
+
+const escapeRegex = (val) => val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const resolveExpenseCategory = async (categoryInput) => {
+  const trimmed = typeof categoryInput === 'string' ? categoryInput.trim() : '';
+  if (!trimmed) {
+    const err = new Error('Category is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (mongoose.Types.ObjectId.isValid(trimmed)) {
+    const existingById = await ExpenseCategory.findById(trimmed);
+    if (existingById) return existingById._id;
+  }
+
+  const existingByName = await ExpenseCategory.findOne({
+    name: new RegExp(`^${escapeRegex(trimmed)}$`, 'i'),
+  });
+  if (existingByName) return existingByName._id;
+
+  const createdCategory = await ExpenseCategory.create({ name: trimmed });
+  return createdCategory._id;
+};
 
 // @desc    Create a new expense
 // @route   POST /api/expenses
@@ -34,12 +60,18 @@ export const createExpense = async (req, res) => {
     const dateStr = `${year}${String(month + 1).padStart(2, '0')}${String(day).padStart(2, '0')}`;
     const voucherNo = `EXP${dateStr}${serial}`;
 
+    const resolvedCategoryId = await resolveExpenseCategory(category);
+    const resolvedPaymentMethod = typeof paymentMethod === 'string' ? paymentMethod.trim() : '';
+    if (!resolvedPaymentMethod) {
+      return res.status(400).json({ message: 'Payment method is required.' });
+    }
+
     const expense = new Expense({
       title,
       amount: Number(amount),
-      category,
+      category: resolvedCategoryId,
       date,
-      paymentMethod,
+      paymentMethod: resolvedPaymentMethod,
       paidTo,
       notes,
       receiptUrl,
@@ -58,7 +90,7 @@ export const createExpense = async (req, res) => {
     ]);
     res.status(201).json(populated);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(error.statusCode || 500).json({ message: error.message });
   }
 };
 
@@ -207,7 +239,7 @@ export const updateExpense = async (req, res) => {
 
     if (title !== undefined) expense.title = title;
     if (amount !== undefined) expense.amount = Number(amount);
-    if (category !== undefined) expense.category = category;
+    if (category !== undefined) expense.category = await resolveExpenseCategory(category);
     
     if (date !== undefined) {
       const oldDate = new Date(expense.date).toISOString().split('T')[0];
@@ -241,7 +273,13 @@ export const updateExpense = async (req, res) => {
       }
     }
     
-    if (paymentMethod !== undefined) expense.paymentMethod = paymentMethod;
+    if (paymentMethod !== undefined) {
+      const resolvedPaymentMethod = typeof paymentMethod === 'string' ? paymentMethod.trim() : '';
+      if (!resolvedPaymentMethod) {
+        return res.status(400).json({ message: 'Payment method is required.' });
+      }
+      expense.paymentMethod = resolvedPaymentMethod;
+    }
     if (paidTo !== undefined) expense.paidTo = paidTo;
     if (notes !== undefined) expense.notes = notes;
     if (paymentStatus !== undefined) expense.paymentStatus = paymentStatus;
@@ -284,7 +322,7 @@ export const updateExpense = async (req, res) => {
 
     res.json(populated);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(error.statusCode || 500).json({ message: error.message });
   }
 };
 
