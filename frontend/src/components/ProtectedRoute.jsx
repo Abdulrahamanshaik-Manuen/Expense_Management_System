@@ -8,7 +8,7 @@ import {
   hasAnyModuleAccess,
 } from '../superAdmin/permissions';
 
-const ProtectedRoute = ({ allowedRoles, requiredModule, requiredModules }) => {
+const ProtectedRoute = ({ allowedRoles, requiredModule, requiredModules, redirectPath }) => {
   const token = localStorage.getItem('token');
   const user = getStoredUser();
 
@@ -16,13 +16,9 @@ const ProtectedRoute = ({ allowedRoles, requiredModule, requiredModules }) => {
     return <Navigate to="/login" replace />;
   }
 
-  const effectiveAllowed =
-    allowedRoles && !allowedRoles.includes(ROLES.SUPER_ADMIN) && allowedRoles.includes(ROLES.ADMIN)
-      ? [ROLES.SUPER_ADMIN, ...allowedRoles]
-      : allowedRoles;
-
-  if (effectiveAllowed && !effectiveAllowed.includes(user.role)) {
-    return <Navigate to="/" replace />;
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    const fallback = redirectPath || (user.role === ROLES.SUPER_ADMIN ? '/access-control' : '/');
+    return <Navigate to={fallback} replace />;
   }
 
   const hasAccess = requiredModule
@@ -41,7 +37,7 @@ const ProtectedRoute = ({ allowedRoles, requiredModule, requiredModules }) => {
           <h2 className="text-lg font-black text-slate-900">Access Restricted</h2>
           <p className="text-xs text-slate-500 mt-2 leading-relaxed">
             Your Admin account does not have view permission for this module. Ask your Super Admin to enable access in{' '}
-            <strong>Access Control</strong>.
+            <strong>Admins</strong>.
           </p>
         </div>
       </div>

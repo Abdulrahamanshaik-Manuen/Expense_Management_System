@@ -16,8 +16,11 @@ import Reports from './pages/admin/Reports';
 import Analytics from './pages/admin/Analytics';
 import Company from './pages/admin/Company';
 import AccessControlPage from './superAdmin/AccessControlPage';
+import SubscriptionModelsPage from './superAdmin/SubscriptionModelsPage';
+import SuperAdminReportsPage from './superAdmin/SuperAdminReportsPage';
+import SuperAdminPaymentsPage from './superAdmin/SuperAdminPaymentsPage';
 import API from './services/api';
-import { ROLES, syncCurrentUserProfile } from './superAdmin/permissions';
+import { ROLES, getStoredUser, isSuperAdmin, syncCurrentUserProfile } from './superAdmin/permissions';
 import { applyTheme } from './utils/theme.js';
 import { ModalDialogProvider } from './components/ModalDialog';
 
@@ -54,6 +57,11 @@ const Layout = () => {
   );
 };
 
+function DefaultHomeRedirect() {
+  const user = getStoredUser();
+  return <Navigate to={isSuperAdmin(user) ? '/access-control' : '/'} replace />;
+}
+
 function App() {
   const [, setUserSyncTick] = useState(0);
 
@@ -78,38 +86,46 @@ function App() {
           {/* Guarded Workspace Routes */}
           <Route element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN]} />}>
             <Route element={<Layout />}>
-              <Route element={<ProtectedRoute requiredModule="dashboard" />}>
-                <Route path="/" element={<Dashboard />} />
-              </Route>
-              <Route element={<ProtectedRoute requiredModule="expenses" />}>
-                <Route path="/expenses" element={<Expenses />} />
-              </Route>
-              <Route element={<ProtectedRoute requiredModules={['purchases', 'vendors', 'purchaseOrders', 'purchaseRequests']} />}>
-                <Route path="/purchases" element={<Purchases />} />
-              </Route>
-              <Route element={<ProtectedRoute requiredModule="sales" />}>
-                <Route path="/sales" element={<Sales />} />
-              </Route>
-              <Route element={<ProtectedRoute requiredModule="quotations" />}>
-                <Route path="/quotations" element={<Quotation />} />
-              </Route>
-              <Route element={<ProtectedRoute requiredModule="reports" />}>
-                <Route path="/reports" element={<Reports />} />
-              </Route>
-              <Route element={<ProtectedRoute requiredModule="analytics" />}>
-                <Route path="/analytics" element={<Analytics />} />
-              </Route>
-              <Route element={<ProtectedRoute requiredModule="company" />}>
-                <Route path="/company" element={<Company />} />
-              </Route>
-              <Route element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]} />}>
+              {/* Super Admin Only Portal (Admins, Subscription Models, Reports, Payments) */}
+              <Route element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]} redirectPath="/" />}>
                 <Route path="/access-control" element={<AccessControlPage />} />
+                <Route path="/super-admin/subscriptions" element={<SubscriptionModelsPage />} />
+                <Route path="/super-admin/reports" element={<SuperAdminReportsPage />} />
+                <Route path="/super-admin/payments" element={<SuperAdminPaymentsPage />} />
+              </Route>
+
+              {/* Admin Business Workspace Routes */}
+              <Route element={<ProtectedRoute allowedRoles={[ROLES.ADMIN]} redirectPath="/access-control" />}>
+                <Route element={<ProtectedRoute requiredModule="dashboard" />}>
+                  <Route path="/" element={<Dashboard />} />
+                </Route>
+                <Route element={<ProtectedRoute requiredModule="expenses" />}>
+                  <Route path="/expenses" element={<Expenses />} />
+                </Route>
+                <Route element={<ProtectedRoute requiredModules={['purchases', 'vendors', 'purchaseOrders', 'purchaseRequests']} />}>
+                  <Route path="/purchases" element={<Purchases />} />
+                </Route>
+                <Route element={<ProtectedRoute requiredModule="sales" />}>
+                  <Route path="/sales" element={<Sales />} />
+                </Route>
+                <Route element={<ProtectedRoute requiredModule="quotations" />}>
+                  <Route path="/quotations" element={<Quotation />} />
+                </Route>
+                <Route element={<ProtectedRoute requiredModule="reports" />}>
+                  <Route path="/reports" element={<Reports />} />
+                </Route>
+                <Route element={<ProtectedRoute requiredModule="analytics" />}>
+                  <Route path="/analytics" element={<Analytics />} />
+                </Route>
+                <Route element={<ProtectedRoute requiredModule="company" />}>
+                  <Route path="/company" element={<Company />} />
+                </Route>
               </Route>
             </Route>
           </Route>
 
-          {/* Catch-all redirect to Dashboard */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          {/* Catch-all redirect based on role */}
+          <Route path="*" element={<DefaultHomeRedirect />} />
         </Routes>
       </Router>
     </ModalDialogProvider>

@@ -95,7 +95,7 @@ const EditableSelect = ({ name, value, onChange, options, placeholder, required 
 const Expenses = () => {
   const fileInputRef = useRef(null);
   const [activeTab, setActiveTab] = useState('entries'); // entries, categories
-  const user = getStoredUser() || { role: 'admin' };
+  const [user, setUser] = useState(() => getStoredUser() || { role: 'admin' });
   const [expenses, setExpenses] = useState([]);
   const [categories, setCategories] = useState([]);
   const [companyProfiles, setCompanyProfiles] = useState([]);
@@ -208,11 +208,14 @@ const Expenses = () => {
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
-    const userString = localStorage.getItem('user');
-    if (userString) {
-      setUser(JSON.parse(userString));
-    }
+    const syncUser = () => {
+      const stored = getStoredUser();
+      if (stored) setUser(stored);
+    };
+    syncUser();
+    window.addEventListener('user-updated', syncUser);
     fetchData();
+    return () => window.removeEventListener('user-updated', syncUser);
   }, []);
 
   const fetchData = async () => {

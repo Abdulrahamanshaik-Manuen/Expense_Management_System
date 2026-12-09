@@ -40,6 +40,22 @@ const userSchema = new mongoose.Schema(
     permissionsUpdatedAt: {
       type: Date,
     },
+    subscriptionPlan: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'SubscriptionPlan',
+      default: null,
+    },
+    subscriptionStatus: {
+      type: String,
+      enum: ['None', 'Active', 'Trial', 'Expired', 'Suspended'],
+      default: 'None',
+    },
+    subscriptionStartDate: {
+      type: Date,
+    },
+    subscriptionEndDate: {
+      type: Date,
+    },
     isActive: {
       type: Boolean,
       default: true,

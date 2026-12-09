@@ -10,7 +10,8 @@ import {
   LogOut,
   BarChart3,
   Building,
-  ShieldCheck,
+  Users,
+  CreditCard,
   X,
 } from 'lucide-react';
 import {
@@ -29,22 +30,28 @@ const Sidebar = ({ isOpen, onClose }) => {
     return () => window.removeEventListener('user-updated', syncUser);
   }, []);
 
-  const navItems = [
-    { name: 'Home', path: '/', icon: <LayoutDashboard size={20} />, visible: hasModuleAccess(user, 'dashboard') },
-    { name: 'Expenses', path: '/expenses', icon: <DollarSign size={20} />, visible: hasModuleAccess(user, 'expenses') },
-    {
-      name: 'Purchases',
-      path: '/purchases',
-      icon: <ShoppingBag size={20} />,
-      visible: hasAnyModuleAccess(user, ['purchases', 'vendors', 'purchaseOrders', 'purchaseRequests']),
-    },
-    { name: 'Sales', path: '/sales', icon: <FileSpreadsheet size={20} />, visible: hasModuleAccess(user, 'sales') },
-    { name: 'Quotations', path: '/quotations', icon: <FileText size={20} />, visible: hasModuleAccess(user, 'quotations') },
-    { name: 'Reports', path: '/reports', icon: <Layers size={20} />, visible: hasModuleAccess(user, 'reports') },
-    { name: 'Analytics', path: '/analytics', icon: <BarChart3 size={20} />, visible: hasModuleAccess(user, 'analytics') },
-    { name: 'Company', path: '/company', icon: <Building size={20} />, visible: hasModuleAccess(user, 'company') },
-    { name: 'Access Control', path: '/access-control', icon: <ShieldCheck size={20} />, visible: isSuperAdmin(user) },
-  ].filter((item) => item.visible);
+  const navItems = isSuperAdmin(user)
+    ? [
+        { name: 'Admins', path: '/access-control', icon: <Users size={20} />, visible: true },
+        { name: 'Subscription Models', path: '/super-admin/subscriptions', icon: <Layers size={20} />, visible: true },
+        { name: 'Reports', path: '/super-admin/reports', icon: <BarChart3 size={20} />, visible: true },
+        { name: 'Payments', path: '/super-admin/payments', icon: <CreditCard size={20} />, visible: true },
+      ]
+    : [
+        { name: 'Home', path: '/', icon: <LayoutDashboard size={20} />, visible: hasModuleAccess(user, 'dashboard') },
+        { name: 'Expenses', path: '/expenses', icon: <DollarSign size={20} />, visible: hasModuleAccess(user, 'expenses') },
+        {
+          name: 'Purchases',
+          path: '/purchases',
+          icon: <ShoppingBag size={20} />,
+          visible: hasAnyModuleAccess(user, ['purchases', 'vendors', 'purchaseOrders', 'purchaseRequests']),
+        },
+        { name: 'Sales', path: '/sales', icon: <FileSpreadsheet size={20} />, visible: hasModuleAccess(user, 'sales') },
+        { name: 'Quotations', path: '/quotations', icon: <FileText size={20} />, visible: hasModuleAccess(user, 'quotations') },
+        { name: 'Reports', path: '/reports', icon: <Layers size={20} />, visible: hasModuleAccess(user, 'reports') },
+        { name: 'Analytics', path: '/analytics', icon: <BarChart3 size={20} />, visible: hasModuleAccess(user, 'analytics') },
+        { name: 'Company', path: '/company', icon: <Building size={20} />, visible: hasModuleAccess(user, 'company') },
+      ].filter((item) => item.visible);
 
   const handleLogout = () => {
     onClose?.();
@@ -63,7 +70,7 @@ const Sidebar = ({ isOpen, onClose }) => {
           <div>
             <h1 className="font-extrabold text-base sm:text-lg leading-none tracking-tight text-white">Expense</h1>
             <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
-              Management System
+              {isSuperAdmin(user) ? 'Super Admin Portal' : 'Management System'}
             </span>
           </div>
         </div>

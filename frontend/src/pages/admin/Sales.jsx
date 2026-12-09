@@ -24,7 +24,7 @@ import {
 const Sales = () => {
 
   const [activeTab, setActiveTab] = useState('invoices'); // invoices, products
-  const user = getStoredUser() || { role: 'admin' };
+  const [user, setUser] = useState(() => getStoredUser() || { role: 'admin' });
   const [loading, setLoading] = useState(false);
 
   // DB structures
@@ -122,11 +122,14 @@ const Sales = () => {
   const invoicePaperRef = useRef(null);
 
   useEffect(() => {
-    const userString = localStorage.getItem('user');
-    if (userString) {
-      setUser(JSON.parse(userString));
-    }
+    const syncUser = () => {
+      const stored = getStoredUser();
+      if (stored) setUser(stored);
+    };
+    syncUser();
+    window.addEventListener('user-updated', syncUser);
     fetchData();
+    return () => window.removeEventListener('user-updated', syncUser);
   }, []);
 
   const fetchData = async () => {

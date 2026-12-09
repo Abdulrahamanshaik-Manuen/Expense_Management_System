@@ -27,12 +27,15 @@ const AccessControlPage = () => {
   const [saving, setSaving] = useState(false);
   const [users, setUsers] = useState([]);
   const [companies, setCompanies] = useState([]);
+  const [plans, setPlans] = useState([]);
   const [presets, setPresets] = useState({});
   const [searchTerm, setSearchTerm] = useState('');
 
   const [selectedUserId, setSelectedUserId] = useState('');
   const [draftPermissions, setDraftPermissions] = useState(() => buildPermissionMatrix(false));
   const [draftCompanies, setDraftCompanies] = useState([]);
+  const [draftPlanId, setDraftPlanId] = useState('');
+  const [draftSubStatus, setDraftSubStatus] = useState('None');
 
   // Create Admin modal state
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -42,20 +45,23 @@ const AccessControlPage = () => {
     email: '',
     password: '',
     presetKey: 'revokeAll',
+    subscriptionPlan: '',
   });
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const [usersRes, catalogRes, companiesRes] = await Promise.all([
+      const [usersRes, catalogRes, companiesRes, plansRes] = await Promise.all([
         API.get('/super-admin/users'),
         API.get('/super-admin/catalog'),
         API.get('/settings'),
+        API.get('/super-admin/plans'),
       ]);
       const adminList = (usersRes.data || []).filter((u) => u.role === ROLES.ADMIN);
       setUsers(adminList);
       setPresets(catalogRes.data?.presets || {});
       setCompanies(companiesRes.data || []);
+      setPlans(plansRes.data || []);
 
       if (adminList.length > 0) {
         const currentSelected = adminList.find((u) => u._id === selectedUserId);
@@ -79,6 +85,8 @@ const AccessControlPage = () => {
         ? user.allowedCompanies.map((c) => String(c._id || c))
         : []
     );
+    setDraftPlanId(user.subscriptionPlan?._id || user.subscriptionPlan || '');
+    setDraftSubStatus(user.subscriptionStatus || 'None');
   };
 
   useEffect(() => {
@@ -143,6 +151,8 @@ const AccessControlPage = () => {
       const res = await API.put(`/super-admin/users/${selectedUser._id}/permissions`, {
         permissions: draftPermissions,
         allowedCompanies: draftCompanies,
+        subscriptionPlan: draftPlanId || null,
+        subscriptionStatus: draftPlanId ? (draftSubStatus === 'None' ? 'Active' : draftSubStatus) : 'None',
       });
       setUsers((prev) => prev.map((u) => (u._id === res.data._id ? res.data : u)));
       selectUser(res.data);
@@ -189,6 +199,7 @@ const AccessControlPage = () => {
         password: newUserForm.password,
         role: ROLES.ADMIN,
         permissions: initialPerms,
+        subscriptionPlan: newUserForm.subscriptionPlan || null,
       });
 
       setUsers((prev) => [res.data, ...prev]);
@@ -199,6 +210,7 @@ const AccessControlPage = () => {
         email: '',
         password: '',
         presetKey: 'revokeAll',
+        subscriptionPlan: '',
       });
       await showAlert({
         title: 'Admin Created',
@@ -296,9 +308,16 @@ const AccessControlPage = () => {
                           : 'bg-slate-50/60 border-slate-200 hover:bg-white'
                       }`}
                     >
-                      <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-slate-900 truncate">{u.name}</p>
-                        <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-extrabold text-slate-900 truncate">{u.name}</p>
+                          <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
+                        </div>
+                        {u.subscriptionPlan?.name && (
+                          <span className="text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-full shrink-0">
+                            {u.subscriptionPlan.name}
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center justify-between mt-3 pt-2 border-t border-slate-200/70">
@@ -397,6 +416,47 @@ const AccessControlPage = () => {
                   >
                     Revoke All
                   </button>
+                </div>
+
+                {/* Assigned Subscription Plan */}
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                      Assigned Subscription Model
+                    </label>
+                    <select
+                      value={draftPlanId}
+                      onChange={(e) => {
+                        setDraftPlanId(e.target.value);
+                        if (e.target.value && draftSubStatus === 'None') setDraftSubStatus('Active');
+                        if (!e.target.value) setDraftSubStatus('None');
+                      }}
+                      className="w-full h-9 px-3 border border-slate-200 rounded-xl text-xs bg-white focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="">No Subscription Plan</option>
+                      {plans.map((p) => (
+                        <option key={p._id} value={p._id}>
+                          {p.name} ({p.billingCycle} — {p.price})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                      Subscription Status
+                    </label>
+                    <select
+                      value={draftSubStatus}
+                      onChange={(e) => setDraftSubStatus(e.target.value)}
+                      className="w-full h-9 px-3 border border-slate-200 rounded-xl text-xs bg-white focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="None">None</option>
+                      <option value="Active">Active</option>
+                      <option value="Trial">Trial</option>
+                      <option value="Expired">Expired</option>
+                      <option value="Suspended">Suspended</option>
+                    </select>
+                  </div>
                 </div>
 
                 {/* Module Matrix Table */}
@@ -573,20 +633,39 @@ const AccessControlPage = () => {
                 />
               </div>
 
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                  Initial Access
-                </label>
-                <select
-                  value={newUserForm.presetKey}
-                  onChange={(e) => setNewUserForm({ ...newUserForm, presetKey: e.target.value })}
-                  className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs bg-white focus:outline-none focus:border-indigo-500"
-                >
-                  <option value="revokeAll">None (Deny All)</option>
-                  <option value="viewOnly">View Only</option>
-                  <option value="accountsOnly">Accounts Only</option>
-                  <option value="fullAccess">Full Access</option>
-                </select>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    Initial Access
+                  </label>
+                  <select
+                    value={newUserForm.presetKey}
+                    onChange={(e) => setNewUserForm({ ...newUserForm, presetKey: e.target.value })}
+                    className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs bg-white focus:outline-none focus:border-indigo-500"
+                  >
+                    <option value="revokeAll">None (Deny All)</option>
+                    <option value="viewOnly">View Only</option>
+                    <option value="accountsOnly">Accounts Only</option>
+                    <option value="fullAccess">Full Access</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    Subscription Model
+                  </label>
+                  <select
+                    value={newUserForm.subscriptionPlan}
+                    onChange={(e) => setNewUserForm({ ...newUserForm, subscriptionPlan: e.target.value })}
+                    className="w-full h-10 px-3 border border-slate-200 rounded-xl text-xs bg-white focus:outline-none focus:border-indigo-500"
+                  >
+                    <option value="">None</option>
+                    {plans.filter((p) => p.isActive).map((p) => (
+                      <option key={p._id} value={p._id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">

@@ -47,7 +47,7 @@ const LoginPage = () => {
       });
       localStorage.setItem('token', res.data.token);
       localStorage.setItem('user', JSON.stringify(res.data));
-      navigate('/');
+      navigate(res.data?.role === 'super_admin' ? '/access-control' : '/');
     } catch (err) {
       setError(err.response?.data?.message || 'Authentication sequence failed.');
     } finally {
