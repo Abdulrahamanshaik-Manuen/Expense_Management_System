@@ -146,7 +146,7 @@ const SubscriptionModelsPage = () => {
   return (
     <div className="flex-1 bg-slate-50 text-slate-800 w-full max-w-full space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 flex items-center gap-2.5">
             <Layers className="text-indigo-600" size={24} />
@@ -227,11 +227,10 @@ const SubscriptionModelsPage = () => {
                     <h3 className="text-base font-black text-slate-900">{plan.name}</h3>
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                      plan.isActive
+                    className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${plan.isActive
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                         : 'bg-slate-100 text-slate-500 border-slate-200'
-                    }`}
+                      }`}
                   >
                     {plan.isActive ? <CheckCircle2 size={11} /> : <XCircle size={11} />}
                     {plan.isActive ? 'Active' : 'Inactive'}
@@ -251,7 +250,7 @@ const SubscriptionModelsPage = () => {
                   <p className="text-xs text-slate-600 leading-relaxed">{plan.description}</p>
                 )}
 
-                <div className="flex items-center gap-4 text-[11px] font-bold text-slate-600 pt-2 border-t border-slate-100">
+                <div className="flex items-center gap-4 text-[11px] font-bold text-slate-600 pt-1">
                   <span className="inline-flex items-center gap-1">
                     <Building size={13} className="text-slate-400" />
                     Max {plan.maxCompanies || 1} {plan.maxCompanies === 1 ? 'Company' : 'Companies'}
@@ -274,7 +273,7 @@ const SubscriptionModelsPage = () => {
                 )}
               </div>
 
-              <div className="flex items-center justify-end gap-2 mt-6 pt-4 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2 mt-6">
                 <button
                   type="button"
                   onClick={() => openEditModal(plan)}
@@ -316,7 +315,7 @@ const SubscriptionModelsPage = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                    Plan Name *
+                    Plan Name
                   </label>
                   <input
                     type="text"
@@ -329,7 +328,7 @@ const SubscriptionModelsPage = () => {
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                    Plan Code *
+                    Plan Code
                   </label>
                   <input
                     type="text"
@@ -345,7 +344,7 @@ const SubscriptionModelsPage = () => {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                    Price *
+                    Price
                   </label>
                   <input
                     type="number"
@@ -374,7 +373,7 @@ const SubscriptionModelsPage = () => {
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                    Days *
+                    Days
                   </label>
                   <input
                     type="number"
@@ -435,7 +434,7 @@ const SubscriptionModelsPage = () => {
                 Plan is active and available for assignment
               </label>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+              <div className="flex justify-end gap-2 pt-3">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}

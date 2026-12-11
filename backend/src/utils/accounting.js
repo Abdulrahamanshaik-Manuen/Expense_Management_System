@@ -65,8 +65,8 @@ export const postPurchaseEntry = async (purchaseEntry) => {
     await recalculateSupplierLedger(purchaseEntry.vendor);
 
     // 3. Double-Entry General Ledger journal entries
-    // A. Debit Purchases Account (for items purchase net of discounts)
-    const netPurchasesVal = purchaseEntry.subTotal - purchaseEntry.totalDiscount;
+    // A. Debit Purchases Account (net of discounts, including item GST)
+    const netPurchasesVal = (purchaseEntry.subTotal - purchaseEntry.totalDiscount) + (purchaseEntry.taxTotal || 0);
     await FinancialAccount.create({
       accountName: 'Purchase Account',
       debit: netPurchasesVal,

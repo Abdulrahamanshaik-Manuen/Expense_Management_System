@@ -25,6 +25,7 @@ import {
 const AccessControlPage = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [lastSavedUserId, setLastSavedUserId] = useState('');
   const [users, setUsers] = useState([]);
   const [companies, setCompanies] = useState([]);
   const [plans, setPlans] = useState([]);
@@ -50,6 +51,7 @@ const AccessControlPage = () => {
 
   const loadData = async () => {
     setLoading(true);
+    setLastSavedUserId('');
     try {
       const [usersRes, catalogRes, companiesRes, plansRes] = await Promise.all([
         API.get('/super-admin/users'),
@@ -78,6 +80,9 @@ const AccessControlPage = () => {
 
   const selectUser = (user) => {
     if (!user) return;
+    if (user._id !== selectedUserId) {
+      setLastSavedUserId('');
+    }
     setSelectedUserId(user._id);
     setDraftPermissions(normalizePermissions(user.permissions, false));
     setDraftCompanies(
@@ -95,6 +100,35 @@ const AccessControlPage = () => {
 
   const selectedUser = users.find((u) => u._id === selectedUserId) || null;
 
+  const hasUnsavedChanges = (() => {
+    if (!selectedUser) return false;
+    const savedPermissions = normalizePermissions(selectedUser.permissions, false);
+    for (const mod of PERMISSION_MODULES) {
+      for (const action of mod.actions) {
+        if (Boolean(draftPermissions?.[mod.key]?.[action]) !== Boolean(savedPermissions?.[mod.key]?.[action])) {
+          return true;
+        }
+      }
+    }
+
+    const savedCompanies = Array.isArray(selectedUser.allowedCompanies)
+      ? selectedUser.allowedCompanies.map((c) => String(c._id || c)).sort()
+      : [];
+    const currentCompanies = [...draftCompanies].map(String).sort();
+    if (savedCompanies.length !== currentCompanies.length) return true;
+    for (let i = 0; i < savedCompanies.length; i += 1) {
+      if (savedCompanies[i] !== currentCompanies[i]) return true;
+    }
+
+    const savedPlanId = String(selectedUser.subscriptionPlan?._id || selectedUser.subscriptionPlan || '');
+    if (savedPlanId !== String(draftPlanId || '')) return true;
+
+    const savedSubStatus = String(selectedUser.subscriptionStatus || 'None');
+    if (savedSubStatus !== String(draftSubStatus || 'None')) return true;
+
+    return false;
+  })();
+
   const filteredUsers = users.filter((u) => {
     const q = searchTerm.toLowerCase().trim();
     if (!q) return true;
@@ -108,6 +142,7 @@ const AccessControlPage = () => {
   const inactiveAdmins = users.filter((u) => !u.isActive).length;
 
   const togglePermission = (moduleKey, action) => {
+    setLastSavedUserId('');
     setDraftPermissions((prev) => ({
       ...prev,
       [moduleKey]: {
@@ -118,6 +153,7 @@ const AccessControlPage = () => {
   };
 
   const toggleModuleAll = (mod) => {
+    setLastSavedUserId('');
     const currentRow = draftPermissions[mod.key] || {};
     const allEnabled = mod.actions.every((action) => Boolean(currentRow[action]));
     const updatedRow = {};
@@ -133,11 +169,13 @@ const AccessControlPage = () => {
   const applyPreset = (presetKey) => {
     const template = presets[presetKey];
     if (template) {
+      setLastSavedUserId('');
       setDraftPermissions(normalizePermissions(template, false));
     }
   };
 
   const toggleCompanyAccess = (companyId) => {
+    setLastSavedUserId('');
     const idStr = String(companyId);
     setDraftCompanies((prev) =>
       prev.includes(idStr) ? prev.filter((id) => id !== idStr) : [...prev, idStr]
@@ -145,7 +183,7 @@ const AccessControlPage = () => {
   };
 
   const handleSavePermissions = async () => {
-    if (!selectedUser) return;
+    if (!selectedUser || saving || !hasUnsavedChanges) return;
     setSaving(true);
     try {
       const res = await API.put(`/super-admin/users/${selectedUser._id}/permissions`, {
@@ -155,6 +193,7 @@ const AccessControlPage = () => {
         subscriptionStatus: draftPlanId ? (draftSubStatus === 'None' ? 'Active' : draftSubStatus) : 'None',
       });
       setUsers((prev) => prev.map((u) => (u._id === res.data._id ? res.data : u)));
+      setLastSavedUserId(res.data._id);
       selectUser(res.data);
       await showAlert({
         title: 'Permissions Updated',
@@ -227,7 +266,7 @@ const AccessControlPage = () => {
   return (
     <div className="flex-1 bg-slate-50 text-slate-800 w-full max-w-full space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 flex items-center gap-2.5">
             <ShieldCheck className="text-indigo-600" size={24} />
@@ -302,11 +341,10 @@ const AccessControlPage = () => {
                     <div
                       key={u._id}
                       onClick={() => selectUser(u)}
-                      className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
-                        isSelected
+                      className={`p-3.5 rounded-xl border transition-all cursor-pointer ${isSelected
                           ? 'bg-indigo-50/70 border-indigo-400 shadow-sm'
                           : 'bg-slate-50/60 border-slate-200 hover:bg-white'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
@@ -320,11 +358,10 @@ const AccessControlPage = () => {
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between mt-3 pt-2 border-t border-slate-200/70">
+                      <div className="flex items-center justify-between mt-3">
                         <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-bold ${
-                            u.isActive ? 'text-emerald-600' : 'text-red-600'
-                          }`}
+                          className={`inline-flex items-center gap-1 text-[10px] font-bold ${u.isActive ? 'text-emerald-600' : 'text-red-600'
+                            }`}
                         >
                           {u.isActive ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
                           {u.isActive ? 'Active' : 'Deactivated'}
@@ -334,9 +371,8 @@ const AccessControlPage = () => {
                           <button
                             type="button"
                             onClick={() => handleToggleStatus(u)}
-                            className={`text-[10px] font-bold hover:underline cursor-pointer ${
-                              u.isActive ? 'text-red-600' : 'text-emerald-600'
-                            }`}
+                            className={`text-[10px] font-bold hover:underline cursor-pointer ${u.isActive ? 'text-red-600' : 'text-emerald-600'
+                              }`}
                           >
                             {u.isActive ? 'Disable' : 'Enable'}
                           </button>
@@ -358,7 +394,7 @@ const AccessControlPage = () => {
               </div>
             ) : (
               <>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
                       <Lock size={16} className="text-indigo-600" />
@@ -374,12 +410,25 @@ const AccessControlPage = () => {
 
                   <button
                     type="button"
-                    disabled={saving}
+                    disabled={saving || !hasUnsavedChanges}
                     onClick={handleSavePermissions}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md cursor-pointer disabled:opacity-50"
+                    title={!hasUnsavedChanges ? 'No unsaved changes' : 'Save updated access controls'}
+                    className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold shadow-md transition-colors ${!hasUnsavedChanges && !saving
+                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
+                        : 'bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer disabled:opacity-50'
+                      }`}
                   >
-                    <Save size={14} />
-                    {saving ? 'Saving...' : 'Save Access Controls'}
+                    {!hasUnsavedChanges && lastSavedUserId === selectedUser._id && !saving ? (
+                      <>
+                        <CheckCircle2 size={14} className="text-emerald-600" />
+                        Saved
+                      </>
+                    ) : (
+                      <>
+                        <Save size={14} />
+                        {saving ? 'Saving...' : 'Save Access Controls'}
+                      </>
+                    )}
                   </button>
                 </div>
 
@@ -427,6 +476,7 @@ const AccessControlPage = () => {
                     <select
                       value={draftPlanId}
                       onChange={(e) => {
+                        setLastSavedUserId('');
                         setDraftPlanId(e.target.value);
                         if (e.target.value && draftSubStatus === 'None') setDraftSubStatus('Active');
                         if (!e.target.value) setDraftSubStatus('None');
@@ -447,7 +497,10 @@ const AccessControlPage = () => {
                     </label>
                     <select
                       value={draftSubStatus}
-                      onChange={(e) => setDraftSubStatus(e.target.value)}
+                      onChange={(e) => {
+                        setLastSavedUserId('');
+                        setDraftSubStatus(e.target.value);
+                      }}
                       className="w-full h-9 px-3 border border-slate-200 rounded-xl text-xs bg-white focus:outline-none focus:border-indigo-500"
                     >
                       <option value="None">None</option>
@@ -485,11 +538,10 @@ const AccessControlPage = () => {
                                   return (
                                     <label
                                       key={action}
-                                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer select-none transition-colors ${
-                                        checked
+                                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer select-none transition-colors ${checked
                                           ? 'bg-indigo-50 border-indigo-300 text-indigo-800'
                                           : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
-                                      }`}
+                                        }`}
                                     >
                                       <input
                                         type="checkbox"
@@ -535,7 +587,10 @@ const AccessControlPage = () => {
                       {draftCompanies.length > 0 && (
                         <button
                           type="button"
-                          onClick={() => setDraftCompanies([])}
+                          onClick={() => {
+                            setLastSavedUserId('');
+                            setDraftCompanies([]);
+                          }}
                           className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
                         >
                           Allow All
@@ -549,11 +604,10 @@ const AccessControlPage = () => {
                         return (
                           <label
                             key={c._id}
-                            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer select-none ${
-                              selected
+                            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer select-none ${selected
                                 ? 'bg-indigo-50 border-indigo-300 text-indigo-800'
                                 : 'bg-white border-slate-200 text-slate-600'
-                            }`}
+                              }`}
                           >
                             <input
                               type="checkbox"
@@ -592,7 +646,7 @@ const AccessControlPage = () => {
             <form onSubmit={handleCreateUser} className="space-y-4">
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                  Full Name *
+                  Full Name
                 </label>
                 <input
                   type="text"
@@ -606,7 +660,7 @@ const AccessControlPage = () => {
 
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                  Email Address *
+                  Email Address
                 </label>
                 <input
                   type="email"
@@ -620,7 +674,7 @@ const AccessControlPage = () => {
 
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                  Password *
+                  Password
                 </label>
                 <input
                   type="password"
@@ -668,7 +722,7 @@ const AccessControlPage = () => {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+              <div className="flex justify-end gap-2 pt-3">
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}

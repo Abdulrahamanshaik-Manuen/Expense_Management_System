@@ -49,10 +49,11 @@ const purchaseEntrySchema = new mongoose.Schema(
     supplierAddress: {
       type: String,
     },
-    // Item Details (Strictly excluding GST and HSN/SAC codes)
+    // Item Details
     items: [
       {
         name: { type: String, required: true },
+        description: { type: String, trim: true },
         code: { type: String },
         quantity: { type: Number, required: true },
         unit: { type: String, default: 'Pcs' },
@@ -60,6 +61,8 @@ const purchaseEntrySchema = new mongoose.Schema(
         discountType: { type: String, enum: ['percentage', 'amount'], default: 'percentage' },
         discountValue: { type: Number, default: 0 },
         discountAmount: { type: Number, default: 0 },
+        taxRate: { type: Number, default: 0 },
+        taxAmount: { type: Number, default: 0 },
         totalItemAmount: { type: Number, required: true },
       },
     ],
@@ -87,6 +90,11 @@ const purchaseEntrySchema = new mongoose.Schema(
       default: 0,
     },
     totalDiscount: {
+      type: Number,
+      required: true,
+      default: 0,
+    },
+    taxTotal: {
       type: Number,
       required: true,
       default: 0,

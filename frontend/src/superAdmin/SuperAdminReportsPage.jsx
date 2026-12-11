@@ -95,7 +95,7 @@ const SuperAdminReportsPage = () => {
   return (
     <div className="flex-1 bg-slate-50 text-slate-800 w-full max-w-full space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 flex items-center gap-2.5">
             <BarChart3 className="text-indigo-600" size={24} />

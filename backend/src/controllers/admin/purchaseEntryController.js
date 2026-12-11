@@ -6,33 +6,40 @@ import { postPurchaseEntry, reversePurchaseEntry } from '../../utils/accounting.
 import { generatePurchaseVoucherBuffer } from '../../utils/generateInvoice.js';
 import { computePurchaseEntryTotals, priceToWords } from '../../utils/calculations.js';
 
-// Helper to generate chronological, sequential purchase voucher numbers
+const escapeRegex = (val) => val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Helper to generate chronological, sequential purchase voucher numbers (6-digit YYMMDD + 4-digit serial = 10 digits max)
 const generateVoucherNumber = async (companyId) => {
-  const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const dateStr = new Date().toISOString().slice(2, 10).replace(/-/g, ''); // YYMMDD (6 digits)
   const companyPrefix = await CompanySetting.getRequiredPrefix(companyId);
 
-  const prefix = `${companyPrefix}-PV${todayStr}`;
-  const count = await PurchaseEntry.countDocuments({
-    purchaseVoucherNumber: new RegExp(`^${prefix}`),
-  });
+  const prefix = `${companyPrefix}-PV${dateStr}`;
+  const validVoucherRegex = new RegExp(`^${escapeRegex(prefix)}(\\d{4})$`);
 
-  // Find highest serial number to avoid duplicate generation if previous entries were deleted
-  let nextNum = count + 1;
-  const lastEntry = await PurchaseEntry.findOne({
-    purchaseVoucherNumber: new RegExp(`^${prefix}`),
-  }).sort({ purchaseVoucherNumber: -1 });
+  // Inspect only well-formed 10-digit vouchers for this company/date so legacy corrupted entries cannot inflate serials
+  const existingEntries = await PurchaseEntry.find({
+    purchaseVoucherNumber: validVoucherRegex,
+  }).select('purchaseVoucherNumber');
 
-  if (lastEntry && lastEntry.purchaseVoucherNumber) {
-    const match = lastEntry.purchaseVoucherNumber.match(/\d+$/);
+  let maxSerial = 0;
+  for (const entry of existingEntries) {
+    const match = entry.purchaseVoucherNumber?.match(validVoucherRegex);
     if (match) {
-      const lastSerial = parseInt(match[0], 10);
-      if (!isNaN(lastSerial) && lastSerial >= nextNum) {
-        nextNum = lastSerial + 1;
+      const serialNum = parseInt(match[1], 10);
+      if (!isNaN(serialNum) && serialNum > maxSerial) {
+        maxSerial = serialNum;
       }
     }
   }
 
-  const sequentialNum = String(nextNum).padStart(3, '0');
+  const nextNum = Math.max(existingEntries.length + 1, maxSerial + 1);
+  if (nextNum > 9999) {
+    const err = new Error('Daily purchase voucher limit (9999) reached.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const sequentialNum = String(nextNum).padStart(4, '0');
   return `${prefix}${sequentialNum}`;
 };
 
@@ -121,6 +128,7 @@ export const createPurchaseEntry = async (req, res) => {
       // Summary Breakdown (computed server-side)
       subTotal: computed.subTotal,
       totalDiscount: computed.totalDiscount,
+      taxTotal: computed.taxTotal,
       additionalChargesTotal: computed.additionalChargesTotal,
       grandTotal: computed.grandTotal,
       totalAmount: computed.grandTotal, // legacy compatibility
@@ -179,6 +187,7 @@ export const getPurchaseEntries = async (req, res) => {
         plain.supplierAddress = plain.vendor?.address || '';
         plain.subTotal = plain.totalAmount || 0;
         plain.totalDiscount = 0;
+        plain.taxTotal = 0;
         plain.additionalChargesTotal = 0;
         plain.grandTotal = plain.totalAmount || 0;
         plain.paymentStatus = plain.paymentStatus === 'Pending' ? 'Unpaid' : plain.paymentStatus;
@@ -296,6 +305,7 @@ export const updatePurchaseEntry = async (req, res) => {
     entry.otherCharges = Number(otherCharges || 0);
     entry.subTotal = computed.subTotal;
     entry.totalDiscount = computed.totalDiscount;
+    entry.taxTotal = computed.taxTotal;
     entry.additionalChargesTotal = computed.additionalChargesTotal;
     entry.grandTotal = computed.grandTotal;
     entry.totalAmount = computed.grandTotal; // legacy compatibility

@@ -301,7 +301,7 @@ const Reports = () => {
     <div className="flex-1 bg-slate-50 text-slate-800 select-none w-full max-w-full">
       
       {/* Header with Title and CSV download button */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-slate-200 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-blue-600 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-500/20 shrink-0">
             <Layers size={20} />
@@ -638,7 +638,7 @@ const Reports = () => {
                                 </button>
                                 {entry.invoiceUrl ? (
                                   <button
-                                    onClick={() => handleViewDocument(entry.invoiceUrl, `Invoice #${entry.invoiceNumber}`)}
+                                    onClick={() => handleViewDocument(entry.invoiceUrl, `Invoice ${entry.invoiceNumber}`)}
                                     className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-500 font-bold hover:underline cursor-pointer bg-blue-50 border border-blue-100 px-2.5 py-1.5 rounded-xl"
                                   >
                                     <FileText size={12} /> File
@@ -1034,7 +1034,7 @@ const Reports = () => {
 
               </div>
 
-              <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-slate-200 bg-slate-50 rounded-b-3xl">
+              <div className="flex justify-end gap-3 mt-6 pt-6 bg-slate-50 rounded-b-3xl">
                 <button
                   onClick={() => capturePreviewAsPDF(
                     invoicePreviewRef.current,
@@ -1092,7 +1092,7 @@ const Reports = () => {
                 <X size={20} />
               </button>
 
-              <div className="pb-6 mb-6 border-b border-slate-200">
+              <div className="pb-6 mb-6">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="w-2.5 h-2.5 bg-blue-500 rounded-full animate-pulse"></span>
                   <span className="text-[10px] font-bold text-blue-600 uppercase tracking-widest font-mono">OFFICIAL EXPENSE PAYMENT VOUCHER PREVIEW</span>
@@ -1207,7 +1207,7 @@ const Reports = () => {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-slate-200">
+              <div className="flex justify-end gap-3 mt-6 pt-6">
                 <button
                   disabled={capturingExpPDF}
                   onClick={() => capturePreviewAsPDF(
@@ -1258,7 +1258,7 @@ const Reports = () => {
                 <X size={20} />
               </button>
 
-              <div className="pb-6 mb-6 border-b border-slate-200">
+              <div className="pb-6 mb-6">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="w-2.5 h-2.5 bg-indigo-500 rounded-full animate-pulse"></span>
                   <span className="text-[10px] font-bold text-indigo-650 uppercase tracking-widest font-mono">SUPPLIER GOODS RECEIVED NOTE PREVIEW</span>
@@ -1307,7 +1307,7 @@ const Reports = () => {
                   {/* Date & Invoice Info (No Box) */}
                   <div className="text-[10px] font-bold text-black flex flex-col justify-center gap-1 bg-transparent select-none text-right">
                     <div>Received Date : {new Date(selectedPurchaseEntry.purchaseDate || selectedPurchaseEntry.createdAt).toLocaleDateString('en-GB')}</div>
-                    <div>Supplier Ref: #{selectedPurchaseEntry.invoiceNumber}</div>
+                    <div>Supplier Ref: {selectedPurchaseEntry.invoiceNumber}</div>
                   </div>
                 </div>
 
@@ -1400,7 +1400,7 @@ const Reports = () => {
 
               </div>
 
-              <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-slate-200">
+              <div className="flex justify-end gap-3 mt-6 pt-6">
                 <button
                   onClick={() => capturePreviewAsPDF(
                     purchasePreviewRef.current,
@@ -1434,7 +1434,7 @@ const Reports = () => {
       {showDocViewer && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-6 animate-fade-in animate-duration-200">
           <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-3xl p-6 h-[85vh] flex flex-col shadow-2xl relative">
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-200">
+            <div className="flex items-center justify-between mb-4 pb-3">
               <div>
                 <h3 className="text-lg font-black text-slate-850 flex items-center gap-2">
                   <FileText className="text-blue-600" size={18} /> Supporting Attachment Preview

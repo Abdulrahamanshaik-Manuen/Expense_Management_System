@@ -671,7 +671,7 @@ export async function generatePurchaseVoucherBuffer(purchaseEntry) {
   const boxW = 176; const boxX = 555 - boxW;
   doc.fontSize(7.5).font('Helvetica-Bold').fillColor('#1a202c');
   doc.text(`Received Date : ${formattedVoucherDate}`, boxX, headerY + 5, { align: 'right', width: boxW });
-  doc.text(`Supplier Ref: #${purchaseEntry.invoiceNumber || 'N/A'}`, boxX, headerY + 20, { align: 'right', width: boxW });
+  doc.text(`Supplier Ref: ${purchaseEntry.invoiceNumber || 'N/A'}`, boxX, headerY + 20, { align: 'right', width: boxW });
 
   // ── Document Title (matches preview) ─────────────────────
   doc.fontSize(20).font('Helvetica-Bold').fillColor('#1a365d').text('GOODS RECEIVED NOTE (GRN)', 40, 130, { align: 'center' });
@@ -695,60 +695,123 @@ export async function generatePurchaseVoucherBuffer(purchaseEntry) {
   doc.font('Helvetica').fillColor('#333333').text(`GSTIN: ${settings.gstNumber || 'N/A'}`, colMid, infoY + 26);
   doc.text(`PO Reference: ${purchaseEntry.poRef?.poNumber || 'Direct Purchase / No PO'}`, colMid, infoY + 38, { width: 250 });
 
-  // ── Items Table (matches preview columns) ────────────────
-  // S NO | Description of Goods / Assets | Quantity & Unit | Discount | Total Amount
-  const tableY = infoY + 90;
-  const colX = [40, 80, 340, 410, 480, 555];
-  const colW = [40, 260, 70, 70, 75];
-  const tableHdrs = ['S NO', 'Description of Goods / Assets', 'Quantity & Unit', 'Discount', 'Total Amount'];
-
-  doc.fillColor('#e8e5d3').rect(40, tableY, 515, 20).fill();
-  doc.lineWidth(1).strokeColor('#000000').rect(40, tableY, 515, 20).stroke();
-  for (let i = 1; i < colX.length - 1; i++) doc.moveTo(colX[i], tableY).lineTo(colX[i], tableY + 20).stroke();
-  doc.fontSize(8.5).font('Helvetica-Bold').fillColor('#000000');
-  tableHdrs.forEach((hdr, idx) => {
-    const align = (idx === 0) ? 'center' : (idx === 1 ? 'left' : 'right');
-    doc.text(hdr, colX[idx] + (align === 'left' ? 5 : 0), tableY + 6, { width: colW[idx], align });
+  // ── Items Table (Sl No. | Description of Goods | HSN/SAC | Quantity | Rate (Incl. of Tax) | Rate | per | Amount) ──
+  const fmtMoney = (val) => Number(val || 0).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   });
 
-  let rowY = tableY + 20;
-  const rowH = 28;
+  const tableY = infoY + 86;
+  const colX = [40, 70, 220, 278, 330, 400, 460, 490, 555];
+  const colW = [30, 150, 58, 52, 70, 60, 30, 65];
+  const headerH = 26;
+  const tableHdrs = [
+    'Sl\nNo.',
+    'Description of Goods',
+    'HSN/SAC',
+    'Quantity',
+    'Rate\n(Incl. of Tax)',
+    'Rate',
+    'per',
+    'Amount',
+  ];
+
+  doc.fillColor('#e8e5d3').rect(40, tableY, 515, headerH).fill();
+  doc.lineWidth(0.8).strokeColor('#000000').rect(40, tableY, 515, headerH).stroke();
+  for (let i = 1; i < colX.length - 1; i++) {
+    doc.moveTo(colX[i], tableY).lineTo(colX[i], tableY + headerH).stroke();
+  }
+  doc.fontSize(7.5).font('Helvetica-Bold').fillColor('#000000');
+  tableHdrs.forEach((hdr, idx) => {
+    const isMultiline = hdr.includes('\n');
+    const align =
+      idx === 0 || idx === 2 || idx === 3 || idx === 6
+        ? 'center'
+        : idx === 1
+          ? 'left'
+          : 'right';
+    const xPos = align === 'left' ? colX[idx] + 4 : colX[idx] + 2;
+    const widthVal = align === 'left' ? colW[idx] - 8 : colW[idx] - 5;
+    doc.text(hdr, xPos, tableY + (isMultiline ? 4 : 9), { width: widthVal, align });
+  });
+
+  let rowY = tableY + headerH;
+  let computedTaxTotal = 0;
+  let computedTaxableTotal = 0;
+
   (purchaseEntry.items || []).forEach((item, idx) => {
-    doc.rect(40, rowY, 515, rowH).stroke();
-    for (let i = 1; i < colX.length - 1; i++) doc.moveTo(colX[i], rowY).lineTo(colX[i], rowY + rowH).stroke();
-    doc.fontSize(8).fillColor('#1e293b');
+    const qty = Number(item.quantity) || 1;
+    const unit = item.unit || 'Pcs';
+    const basePrice = Number(item.price) || 0;
+    const discAmt = Number(item.discountAmount) || 0;
+    const taxRate = Number(item.taxRate) || 0;
+    const taxableLineAmount = Math.max(0, qty * basePrice - discAmt);
+    const taxableUnitRate = qty > 0 ? taxableLineAmount / qty : basePrice;
+    const rateInclTax = taxableUnitRate * (1 + taxRate / 100);
+    const itemTax = item.taxAmount !== undefined ? Number(item.taxAmount) : taxableLineAmount * (taxRate / 100);
 
-    // S.No
-    doc.font('Helvetica').text(String(idx + 1), colX[0], rowY + 9, { width: colW[0], align: 'center' });
+    computedTaxableTotal += taxableLineAmount;
+    computedTaxTotal += itemTax;
 
-    // Description + Code (two lines like preview)
-    doc.font('Helvetica-Bold').text(item.name || 'Item', colX[1] + 5, rowY + 5, { width: colW[1] - 8 });
-    doc.font('Helvetica').fontSize(7.5).fillColor('#64748b').text(`Code: ${item.code || 'N/A'}`, colX[1] + 5, rowY + 16, { width: colW[1] - 8 });
-    doc.fontSize(8).fillColor('#1e293b');
+    const descTitle = item.name || 'Item';
+    const descSub = [
+      item.description ? item.description : null,
+      discAmt > 0 ? `Disc: -${fmtMoney(discAmt)}` : null,
+      taxRate > 0 ? `GST ${taxRate}%` : null,
+    ].filter(Boolean).join(' • ');
 
-    // Quantity & Unit
-    doc.font('Helvetica').text(`${item.quantity} ${item.unit || 'Pcs'}`, colX[2], rowY + 9, { width: colW[2], align: 'right' });
+    doc.fontSize(8).font('Helvetica-Bold');
+    const titleH = doc.heightOfString(descTitle, { width: colW[1] - 8 });
+    const subH = descSub ? doc.fontSize(7).font('Helvetica').heightOfString(descSub, { width: colW[1] - 8 }) + 2 : 0;
+    const rowH = Math.max(26, Math.ceil(titleH + subH + 10));
 
-    // Discount
-    doc.text(`${Number(item.discountAmount || 0).toLocaleString()}/-`, colX[3], rowY + 9, { width: colW[3], align: 'right' });
+    doc.lineWidth(0.5).strokeColor('#94a3b8').rect(40, rowY, 515, rowH).stroke();
+    for (let i = 1; i < colX.length - 1; i++) {
+      doc.moveTo(colX[i], rowY).lineTo(colX[i], rowY + rowH).stroke();
+    }
 
-    // Total Amount
-    doc.font('Helvetica-Bold').text(`${Number(item.totalItemAmount || (item.quantity * item.price)).toLocaleString()}/-`, colX[4], rowY + 9, { width: colW[4] - 5, align: 'right' });
+    const textY = rowY + 6;
+    doc.fontSize(8).font('Helvetica').fillColor('#1e293b').text(String(idx + 1), colX[0], textY, { width: colW[0], align: 'center' });
+
+    doc.fontSize(8).font('Helvetica-Bold').fillColor('#0f172a').text(descTitle, colX[1] + 4, textY, { width: colW[1] - 8 });
+    if (descSub) {
+      doc.fontSize(7).font('Helvetica').fillColor('#64748b').text(descSub, colX[1] + 4, textY + titleH + 1, { width: colW[1] - 8 });
+    }
+
+    doc.fontSize(8).font('Helvetica').fillColor('#1e293b');
+    doc.text(item.code || '—', colX[2] + 2, textY, { width: colW[2] - 4, align: 'center' });
+    doc.font('Helvetica-Bold').text(`${qty} ${unit}`, colX[3] + 2, textY, { width: colW[3] - 4, align: 'center' });
+    doc.font('Helvetica').text(fmtMoney(rateInclTax), colX[4] + 2, textY, { width: colW[4] - 6, align: 'right' });
+    doc.text(fmtMoney(taxableUnitRate), colX[5] + 2, textY, { width: colW[5] - 6, align: 'right' });
+    doc.text(unit, colX[6] + 2, textY, { width: colW[6] - 4, align: 'center' });
+    doc.font('Helvetica-Bold').text(fmtMoney(taxableLineAmount), colX[7] + 2, textY, { width: colW[7] - 6, align: 'right' });
 
     rowY += rowH;
   });
 
-  // TOTAL INVOICE VALUE row (matches preview footer row)
-  doc.fillColor('#e8e5d3').rect(40, rowY, 515, rowH).fill();
-  doc.lineWidth(1).strokeColor('#000000').rect(40, rowY, 515, rowH).stroke();
-  for (let i = 1; i < colX.length - 1; i++) doc.moveTo(colX[i], rowY).lineTo(colX[i], rowY + rowH).stroke();
-  doc.fontSize(8.5).font('Helvetica-Bold').fillColor('#000000');
-  doc.text('TOTAL INVOICE VALUE:', colX[1] + 5, rowY + 9);
-  doc.text(
-    `${Number(purchaseEntry.grandTotal || purchaseEntry.totalAmount || 0).toLocaleString()}/-`,
-    colX[4], rowY + 9, { width: colW[4] - 5, align: 'right' }
-  );
-  rowY += rowH;
+  const displayTaxTotal = Number(purchaseEntry.taxTotal ?? computedTaxTotal) || 0;
+  const displayCharges = Number(purchaseEntry.additionalChargesTotal) || 0;
+  const displayGrandTotal = Number(purchaseEntry.grandTotal || purchaseEntry.totalAmount || 0);
+
+  const summaryRows = [
+    { label: 'Taxable Amount (Subtotal):', value: fmtMoney(computedTaxableTotal), bold: false },
+    ...(displayTaxTotal > 0 ? [{ label: 'Total GST / Tax:', value: fmtMoney(displayTaxTotal), bold: false }] : []),
+    ...(displayCharges > 0 ? [{ label: 'Additional Charges:', value: fmtMoney(displayCharges), bold: false }] : []),
+    { label: 'TOTAL INVOICE VALUE:', value: fmtMoney(displayGrandTotal), bold: true, shaded: true },
+  ];
+
+  const sumRowH = 20;
+  summaryRows.forEach((sr) => {
+    if (sr.shaded) {
+      doc.fillColor('#e8e5d3').rect(40, rowY, 515, sumRowH).fill();
+    }
+    doc.lineWidth(sr.shaded ? 0.8 : 0.5).strokeColor(sr.shaded ? '#000000' : '#94a3b8').rect(40, rowY, 515, sumRowH).stroke();
+    doc.moveTo(colX[7], rowY).lineTo(colX[7], rowY + sumRowH).stroke();
+    doc.fontSize(8).font(sr.bold ? 'Helvetica-Bold' : 'Helvetica').fillColor('#000000');
+    doc.text(sr.label, 45, rowY + 6, { width: colX[7] - 52, align: 'right' });
+    doc.font('Helvetica-Bold').text(sr.value, colX[7] + 2, rowY + 6, { width: colW[7] - 6, align: 'right' });
+    rowY += sumRowH;
+  });
 
   // ── Payment Summary two-column (matches preview) ──────────
   rowY += 16;
@@ -895,7 +958,7 @@ export async function generateExpenseVoucherBuffer(expense) {
   doc.fontSize(8).font('Helvetica').fillColor('#555555').text('Total Amount (in words):', 40, wordsY);
   doc.fontSize(8.5).font('Helvetica-Bold').fillColor('#000000').text(priceToWords(expense.amount, settings.currency), 40, wordsY + 11, { width: 515 });
 
-  // ── Signatures ───────────────────────────────────────────
+  // ── Signatures ─────────────
   const sigY = wordsY + 60;
   doc.moveTo(40, sigY).lineTo(180, sigY).strokeColor('#94a3b8').lineWidth(0.5).stroke();
   doc.moveTo(375, sigY).lineTo(515, sigY).stroke();

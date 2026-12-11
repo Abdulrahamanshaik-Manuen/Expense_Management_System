@@ -25,6 +25,69 @@ const extractCertificationUrls = (files = {}) => {
 
 const trimString = (val) => (typeof val === 'string' ? val.trim() : '');
 
+const parseAddressBlock = (raw) => {
+  if (!raw) return null;
+  let obj = raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    try {
+      obj = JSON.parse(trimmed);
+    } catch {
+      return null;
+    }
+  }
+  if (typeof obj !== 'object' || Array.isArray(obj)) return null;
+  return {
+    attention: trimString(obj.attention),
+    addressLine1: trimString(obj.addressLine1),
+    addressLine2: trimString(obj.addressLine2),
+    city: trimString(obj.city),
+    state: trimString(obj.state),
+    country: trimString(obj.country),
+    pincode: trimString(obj.pincode),
+    phone: trimString(obj.phone),
+  };
+};
+
+const parseBooleanFlag = (val) => val === true || val === 'true' || val === '1';
+
+const resolveVendorAddresses = (body = {}, existingVendor = null) => {
+  const parsedBilling = parseAddressBlock(body.billingAddress);
+  const parsedShipping = parseAddressBlock(body.shippingAddress);
+  const sameAsBilling = body.shippingSameAsBilling !== undefined
+    ? parseBooleanFlag(body.shippingSameAsBilling)
+    : Boolean(existingVendor?.shippingSameAsBilling);
+
+  const fallbackBilling = {
+    attention: trimString(existingVendor?.billingAddress?.attention),
+    addressLine1: trimString(body.address !== undefined ? body.address : (existingVendor?.billingAddress?.addressLine1 || existingVendor?.address)),
+    addressLine2: trimString(existingVendor?.billingAddress?.addressLine2),
+    city: trimString(body.city !== undefined ? body.city : (existingVendor?.billingAddress?.city || existingVendor?.city)),
+    state: trimString(body.state !== undefined ? body.state : (existingVendor?.billingAddress?.state || existingVendor?.state)),
+    country: trimString(body.country !== undefined ? body.country : (existingVendor?.billingAddress?.country || existingVendor?.country)),
+    pincode: trimString(body.pincode !== undefined ? body.pincode : (existingVendor?.billingAddress?.pincode || existingVendor?.pincode)),
+    phone: trimString(existingVendor?.billingAddress?.phone || body.phone || existingVendor?.phone),
+  };
+
+  const billingAddress = parsedBilling || fallbackBilling;
+  const formattedStreet = [billingAddress.addressLine1, billingAddress.addressLine2].filter(Boolean).join(', ');
+  const shippingAddress = sameAsBilling
+    ? { ...billingAddress }
+    : (parsedShipping || existingVendor?.shippingAddress || {});
+
+  return {
+    billingAddress,
+    shippingSameAsBilling: sameAsBilling,
+    shippingAddress,
+    address: trimString(body.address) || formattedStreet,
+    country: trimString(body.country) || billingAddress.country,
+    state: trimString(body.state) || billingAddress.state,
+    city: trimString(body.city) || billingAddress.city,
+    pincode: trimString(body.pincode) || billingAddress.pincode,
+  };
+};
+
 // @desc    Register a new vendor
 // @route   POST /api/vendors
 // @access  Private (Admin Only)
@@ -36,11 +99,6 @@ export const createVendor = async (req, res) => {
       contactPerson,
       email,
       phone,
-      address,
-      country,
-      state,
-      city,
-      pincode,
       gstNumber,
       paymentTerms,
       bankName,
@@ -55,6 +113,7 @@ export const createVendor = async (req, res) => {
     }
 
     const certifications = extractCertificationUrls(req.files);
+    const resolvedAddresses = resolveVendorAddresses(req.body);
 
     const vendor = new Vendor({
       name,
@@ -62,11 +121,14 @@ export const createVendor = async (req, res) => {
       contactPerson,
       email,
       phone,
-      address,
-      country: trimString(country),
-      state: trimString(state),
-      city: trimString(city),
-      pincode: trimString(pincode),
+      address: resolvedAddresses.address,
+      country: resolvedAddresses.country,
+      state: resolvedAddresses.state,
+      city: resolvedAddresses.city,
+      pincode: resolvedAddresses.pincode,
+      billingAddress: resolvedAddresses.billingAddress,
+      shippingSameAsBilling: resolvedAddresses.shippingSameAsBilling,
+      shippingAddress: resolvedAddresses.shippingAddress,
       gstNumber,
       paymentTerms,
       bankName,
@@ -187,11 +249,17 @@ export const updateVendor = async (req, res) => {
     vendor.contactPerson = contactPerson || vendor.contactPerson;
     vendor.email = email || vendor.email;
     vendor.phone = phone || vendor.phone;
-    vendor.address = address || vendor.address;
-    if (country !== undefined) vendor.country = trimString(country);
-    if (state !== undefined) vendor.state = trimString(state);
-    if (city !== undefined) vendor.city = trimString(city);
-    if (pincode !== undefined) vendor.pincode = trimString(pincode);
+
+    const resolvedAddresses = resolveVendorAddresses(req.body, vendor);
+    vendor.address = resolvedAddresses.address || vendor.address;
+    vendor.country = resolvedAddresses.country;
+    vendor.state = resolvedAddresses.state;
+    vendor.city = resolvedAddresses.city;
+    vendor.pincode = resolvedAddresses.pincode;
+    vendor.billingAddress = resolvedAddresses.billingAddress;
+    vendor.shippingSameAsBilling = resolvedAddresses.shippingSameAsBilling;
+    vendor.shippingAddress = resolvedAddresses.shippingAddress;
+
     vendor.gstNumber = gstNumber || vendor.gstNumber;
     vendor.paymentTerms = paymentTerms || vendor.paymentTerms;
     

@@ -138,7 +138,7 @@ const SuperAdminPaymentsPage = () => {
   return (
     <div className="flex-1 bg-slate-50 text-slate-800 w-full max-w-full space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 flex items-center gap-2.5">
             <CreditCard className="text-indigo-600" size={24} />
@@ -212,11 +212,10 @@ const SuperAdminPaymentsPage = () => {
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
-                statusFilter === st
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${statusFilter === st
                   ? 'bg-indigo-600 text-white'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+                }`}
             >
               {st}
             </button>
@@ -283,13 +282,12 @@ const SuperAdminPaymentsPage = () => {
                     </td>
                     <td className="p-3.5">
                       <span
-                        className={`inline-flex text-[10px] font-black px-2 py-0.5 rounded-full border ${
-                          p.status === 'Paid'
+                        className={`inline-flex text-[10px] font-black px-2 py-0.5 rounded-full border ${p.status === 'Paid'
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : p.status === 'Pending'
                               ? 'bg-amber-50 text-amber-700 border-amber-200'
                               : 'bg-red-50 text-red-700 border-red-200'
-                        }`}
+                          }`}
                       >
                         {p.status}
                       </span>
@@ -333,7 +331,7 @@ const SuperAdminPaymentsPage = () => {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                  Admin Account *
+                  Admin Account
                 </label>
                 <select
                   required
@@ -352,7 +350,7 @@ const SuperAdminPaymentsPage = () => {
 
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                  Subscription Plan *
+                  Subscription Plan
                 </label>
                 <select
                   required
@@ -372,7 +370,7 @@ const SuperAdminPaymentsPage = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                    Amount *
+                    Amount
                   </label>
                   <input
                     type="number"
@@ -446,7 +444,7 @@ const SuperAdminPaymentsPage = () => {
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+              <div className="flex justify-end gap-2 pt-3">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}

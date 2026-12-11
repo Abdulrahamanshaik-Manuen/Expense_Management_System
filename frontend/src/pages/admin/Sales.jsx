@@ -369,7 +369,7 @@ const Sales = () => {
       );
     });
     if (matched.length === 0) return 'No Invoices';
-    return matched.map((inv) => `#${inv.invoiceNumber}`).join(', ');
+    return matched.map((inv) => `${inv.invoiceNumber}`).join(', ');
   };
 
   const filteredCustomers = customers.filter((cust) => {
@@ -543,7 +543,7 @@ const Sales = () => {
   return (
     <div className="flex-1 bg-slate-50 text-slate-800 w-full max-w-full">
       {/* Top Tab Controls */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-6 sm:mb-8 border-b border-slate-200 pb-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-6 sm:mb-8">
         <div className="flex items-center gap-2 sm:gap-3">
           <button
             onClick={() => setActiveTab('invoices')}
@@ -809,7 +809,7 @@ const Sales = () => {
       {/* ================= TAB 2: CUSTOMERS REGISTRY ================= */}
       {!loading && activeTab === 'customers' && (
         <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-200">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
               <h4 className="font-extrabold text-sm text-slate-800 flex items-center gap-2">
                 <Users className="text-blue-600" size={16} /> Registered Customers
@@ -839,7 +839,7 @@ const Sales = () => {
                   className="bg-slate-50 border border-slate-200 rounded-2xl p-5 hover:border-slate-300 hover:bg-white hover:shadow-md transition-all duration-300 flex flex-col justify-between"
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-3 border-b border-slate-200 pb-2">
+                    <div className="flex items-center justify-between mb-3">
                       <div className="min-w-0 pr-2">
                         <h5 className="font-bold text-xs text-slate-800 truncate">{cust.name}</h5>
                         {cust.companyName && (
@@ -870,7 +870,7 @@ const Sales = () => {
                     </div>
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-2">
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => openCustomerDetails(cust)}
@@ -955,7 +955,7 @@ const Sales = () => {
                     {prod.description || 'No descriptive description allocated.'}
                   </p>
                 </div>
-                <div className="flex items-center justify-between border-t border-slate-100 pt-4 mt-2">
+                <div className="flex items-center justify-between pt-2 mt-2">
                   <span className="text-lg font-black text-slate-900">{currencySymbol}{prod.price.toLocaleString()}</span>
                   {hasPermission(user, 'sales', 'delete') && (
                     <button
@@ -979,7 +979,7 @@ const Sales = () => {
             className="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-slate-800"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
+            <div className="flex items-center justify-between px-6 py-4 bg-white">
               <h3 className="text-base font-bold text-slate-900">Register Catalog Service</h3>
               <button
                 type="button"
@@ -1047,7 +1047,7 @@ const Sales = () => {
             </div>
 
             {/* Sticky Footer */}
-            <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
+            <div className="flex justify-end gap-3 px-6 py-4 bg-slate-50">
               <button
                 type="button"
                 onClick={() => setShowAddProduct(false)}
@@ -1074,7 +1074,7 @@ const Sales = () => {
             className="w-full max-w-3xl bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-slate-800"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
+            <div className="flex items-center justify-between px-6 py-4 bg-white">
               <h3 className="text-base font-bold text-slate-900">{isEditing ? 'Edit Tax Sale Invoice' : 'Draw Tax Sale Invoice'}</h3>
               <button
                 type="button"
@@ -1319,7 +1319,7 @@ const Sales = () => {
             </div>
 
             {/* Footer */}
-            <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
+            <div className="flex justify-end gap-3 px-6 py-4 bg-slate-50">
               <button
                 type="button"
                 onClick={closeInvoiceModal}
@@ -1699,7 +1699,7 @@ const Sales = () => {
               </div>
 
               {/* Action buttons footer */}
-              <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-slate-200">
+              <div className="flex justify-end gap-3 mt-6 pt-6">
                 <button
                   onClick={() => capturePreviewAsPDF(
                     invoicePaperRef.current,
@@ -1744,7 +1744,7 @@ const Sales = () => {
             onSubmit={handleCustomerSubmit}
             className="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-slate-800"
           >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
+            <div className="flex items-center justify-between px-6 py-4 bg-white">
               <h3 className="text-base font-bold text-slate-800">
                 {isEditingCustomer ? 'Edit Customer' : 'Register Sales Customer'}
               </h3>
@@ -1760,7 +1760,7 @@ const Sales = () => {
             <div className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar bg-white">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Customer Name *</label>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Customer Name</label>
                   <input
                     type="text"
                     required
@@ -1807,7 +1807,7 @@ const Sales = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Email Address *</label>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Email Address</label>
                   <input
                     type="email"
                     required
@@ -1978,7 +1978,7 @@ const Sales = () => {
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
+            <div className="flex justify-end gap-3 px-6 py-4 bg-slate-50">
               <button
                 type="button"
                 onClick={() => setShowAddCustomer(false)}
@@ -2018,7 +2018,7 @@ const Sales = () => {
                 <X size={20} />
               </button>
 
-              <div className="pb-4 mb-6 border-b border-slate-200">
+              <div className="pb-4 mb-6">
                 <div className="flex flex-wrap items-center gap-2 mb-1">
                   <Building size={18} className="text-blue-600" />
                   <h3 className="text-xl font-black text-slate-900">{cust.name}</h3>

@@ -97,8 +97,10 @@ if (isExecutedDirectly) {
       await mongoose.connection.close();
     } catch (err) {
       console.error('Failed to promote Super Admin:', err.message);
-      await mongoose.connection.close().catch(() => {});
+      await mongoose.connection.close().catch(() => { });
       process.exit(1);
     }
   })();
 }
+
+

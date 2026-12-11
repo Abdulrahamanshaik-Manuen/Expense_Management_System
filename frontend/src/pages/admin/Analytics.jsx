@@ -27,7 +27,6 @@ import {
   Line,
   XAxis,
   YAxis,
-  CartesianGrid,
   Tooltip,
   ResponsiveContainer,
   PieChart,
@@ -116,7 +115,7 @@ const Analytics = () => {
     <div className="flex-1 bg-[#F8FAFC] text-slate-800 w-full max-w-full">
 
       {/* ── TOP HEADER SECTION ─────────────────────────────────── */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-8 border-b border-slate-200/80 pb-6">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-8">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">Inflow & Outflow</h1>
           <p className="text-xs text-slate-500 mt-1">Track your money flow and financial health</p>
@@ -280,7 +279,6 @@ const Analytics = () => {
             )}
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={cashFlowTimeline} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
                 <XAxis dataKey="name" stroke="#94a3b8" fontSize={9} tickLine={false} axisLine={false} />
                 <YAxis stroke="#94a3b8" fontSize={9} tickLine={false} axisLine={false} />
                 <Tooltip
@@ -392,7 +390,7 @@ const Analytics = () => {
 
         {/* Recent Transactions Consolidated audit log (Left Column) */}
         <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6 lg:col-span-2 flex flex-col justify-between">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-slate-100 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
               <h3 className="font-extrabold text-sm text-slate-900">Recent Transactions</h3>
               <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">consolidated ledgers list</p>
@@ -491,7 +489,7 @@ const Analytics = () => {
         {/* Top Categories (Outflow breakdown progress list) */}
         <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-4 border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="font-extrabold text-sm text-slate-900">Top Categories (Outflow)</h3>
                 <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">Top business spend sectors</p>

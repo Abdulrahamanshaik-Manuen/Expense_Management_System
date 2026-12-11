@@ -424,7 +424,7 @@ const Expenses = () => {
   return (
     <div className="flex-1 bg-slate-50 text-slate-850 w-full max-w-full">
       {/* Tab controls */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-6 sm:mb-8 border-b border-slate-200 pb-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-6 sm:mb-8">
         <div className="flex items-center gap-2 sm:gap-3">
           <button
             onClick={() => setActiveTab('entries')}
@@ -730,7 +730,7 @@ const Expenses = () => {
             className="w-full max-w-xl bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-slate-800"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
+            <div className="flex items-center justify-between px-6 py-4 bg-white">
               <h3 className="text-base font-bold text-slate-900">{isEditing ? 'Edit Expense' : 'Add Expense'}</h3>
               <button
                 type="button"
@@ -889,7 +889,7 @@ const Expenses = () => {
             </div>
 
             {/* Footer */}
-            <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
+            <div className="flex justify-end gap-3 px-6 py-4 bg-slate-50">
               <button
                 type="button"
                 onClick={closeExpenseModal}
@@ -913,7 +913,7 @@ const Expenses = () => {
       {showDocViewer && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-6 animate-fade-in animate-duration-200">
           <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-3xl p-6 h-[85vh] flex flex-col shadow-2xl relative">
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-200">
+            <div className="flex items-center justify-between mb-4 pb-3">
               <div>
                 <h3 className="text-lg font-black text-slate-850 flex items-center gap-2">
                   <FileText className="text-blue-600" size={18} /> Document Preview
@@ -980,7 +980,7 @@ const Expenses = () => {
               </button>
 
               {/* Header info */}
-              <div className="pb-6 mb-6 border-b border-slate-200">
+              <div className="pb-6 mb-6">
 
                 <h3 className="text-xl font-black text-slate-900 flex items-center gap-2">
                   <FileText size={20} className="text-blue-600" />
@@ -1118,7 +1118,7 @@ const Expenses = () => {
 
               {/* INTEGRATED RECEIPTS PREVIEW (AT THE BOTTOM FOR SIMULTANEOUS REVIEW) */}
               {selectedExpense.receiptUrl ? (
-                <div className="mt-8 border-t border-slate-200 pt-6">
+                <div className="mt-8">
                   <h4 className="text-sm font-extrabold text-slate-800 mb-3 flex items-center gap-2">
                     <FileText className="text-blue-600" size={16} /> Supporting Receipt Attachment
                   </h4>
@@ -1145,7 +1145,7 @@ const Expenses = () => {
               )}
 
               {/* Footer Buttons */}
-              <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-slate-200">
+              <div className="flex justify-end gap-3 mt-6 pt-6">
                 <button
                   disabled={downloadingExpId === selectedExpense._id}
                   onClick={() => downloadExpenseVoucher(selectedExpense._id, selectedExpense.voucherNo || `EXP-${selectedExpense._id.slice(-6).toUpperCase()}`)}

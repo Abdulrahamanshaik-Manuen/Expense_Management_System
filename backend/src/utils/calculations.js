@@ -185,23 +185,29 @@ export function computePurchaseEntryTotals({
 } = {}) {
   let subTotal = 0;
   let totalDiscount = 0;
+  let taxTotal = 0;
 
   const updatedItems = (items || []).map((item) => {
     const qty = Number(item.quantity || 0);
     const price = Number(item.price || 0);
     const discountVal = Number(item.discountValue || 0);
     const discountType = item.discountType || 'percentage';
+    const taxRate = item.taxRate !== undefined && item.taxRate !== null && item.taxRate !== ''
+      ? Number(item.taxRate)
+      : 0;
 
     const itemSubtotal = qty * price;
     const discAmt = discountType === 'percentage'
       ? itemSubtotal * (discountVal / 100)
       : discountVal;
 
-    const rawItemTotal = itemSubtotal - discAmt;
-    const totalItemAmount = rawItemTotal >= 0 ? rawItemTotal : 0;
+    const taxableAmount = Math.max(0, itemSubtotal - discAmt);
+    const itemTaxAmount = taxableAmount * (taxRate / 100);
+    const totalItemAmount = taxableAmount + itemTaxAmount;
 
     subTotal += itemSubtotal;
     totalDiscount += discAmt;
+    taxTotal += itemTaxAmount;
 
     return {
       ...item,
@@ -210,6 +216,8 @@ export function computePurchaseEntryTotals({
       discountType,
       discountValue: discountVal,
       discountAmount: discAmt,
+      taxRate,
+      taxAmount: itemTaxAmount,
       totalItemAmount,
     };
   });
@@ -220,7 +228,7 @@ export function computePurchaseEntryTotals({
     Number(loadingUnloadingCharges || 0) +
     Number(otherCharges || 0);
 
-  const grandTotal = subTotal - totalDiscount + additionalChargesTotal;
+  const grandTotal = subTotal - totalDiscount + taxTotal + additionalChargesTotal;
   const paidNum = Math.max(0, Math.min(Number(amountPaid || 0), grandTotal));
   const rawDue = grandTotal - paidNum;
   const amountDue = rawDue >= 0 ? rawDue : 0;
@@ -240,6 +248,7 @@ export function computePurchaseEntryTotals({
     items: updatedItems,
     subTotal,
     totalDiscount,
+    taxTotal,
     additionalChargesTotal,
     grandTotal,
     amountPaid: paidNum,
@@ -783,7 +792,7 @@ export function computeAnalyticsData({
       id: inv._id,
       type: 'Inflow',
       category: 'Sales Revenue',
-      description: `Invoice #${inv.invoiceNumber}`,
+      description: `Invoice ${inv.invoiceNumber}`,
       account: inv.companyId?.companyName || activeCompanyName,
       amount: inv.totalAmount || 0,
       date: new Date(inv.invoiceDate || inv.createdAt),

@@ -750,7 +750,7 @@ const Quotation = () => {
             className="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden text-slate-800 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 flex flex-col max-h-[90vh] animate-fade-in"
           >
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700">
+            <div className="flex items-center justify-between px-6 py-4">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 {isEditing ? `Edit Quotation - ${selectedQuote?.id}` : 'Create New Quotation'}
               </h3>
@@ -975,7 +975,7 @@ const Quotation = () => {
             </div>
 
             {/* Modal Buttons Footer */}
-            <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-850/50">
+            <div className="flex justify-end gap-3 px-6 py-4 bg-slate-50 dark:bg-slate-850/50">
               <button
                 type="button"
                 onClick={() => setShowFormModal(false)}
@@ -1006,7 +1006,7 @@ const Quotation = () => {
             <div className="w-full max-w-3xl bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh] text-slate-800 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 animate-fade-in font-sans">
               
               {/* View Header Control Bar */}
-              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-850/50">
+              <div className="flex items-center justify-between px-6 py-4 bg-slate-50 dark:bg-slate-850/50">
                 <div className="flex items-center gap-2">
                   <FileText size={18} className="text-[#0b5c3a] dark:text-emerald-400" />
                   <span className="font-extrabold text-slate-900 dark:text-white text-sm">Quotation Invoice Template</span>
@@ -1264,7 +1264,7 @@ const Quotation = () => {
               </div>
 
               {/* View Modal Action Buttons Footer */}
-              <div className="flex justify-between items-center px-6 py-4 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-850/50">
+              <div className="flex justify-between items-center px-6 py-4 bg-slate-50 dark:bg-slate-850/50">
                 <span className={`text-[10px] font-bold px-3 py-1 rounded-full border ${
                   selectedQuote.status === 'Sent' ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/20 dark:border-blue-900/40 dark:text-blue-300' :
                   selectedQuote.status === 'Pending' ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/20 dark:border-amber-900/40 dark:text-amber-300' :

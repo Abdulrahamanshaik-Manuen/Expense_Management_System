@@ -37,6 +37,17 @@ const VENDOR_CERTIFICATIONS = [
   { key: 'msmeCertificate', urlKey: 'msmeCertificateUrl', label: 'MSME / Udyam Certificate' },
 ];
 
+const EMPTY_VENDOR_ADDRESS = {
+  attention: '',
+  addressLine1: '',
+  addressLine2: '',
+  city: '',
+  state: '',
+  country: '',
+  pincode: '',
+  phone: '',
+};
+
 const EMPTY_VENDOR_FORM = {
   name: '',
   category: '',
@@ -48,6 +59,9 @@ const EMPTY_VENDOR_FORM = {
   state: '',
   city: '',
   pincode: '',
+  billingAddress: { ...EMPTY_VENDOR_ADDRESS },
+  shippingSameAsBilling: false,
+  shippingAddress: { ...EMPTY_VENDOR_ADDRESS },
   gstNumber: '',
   paymentTerms: '',
   bankName: '',
@@ -61,6 +75,21 @@ const EMPTY_VENDOR_CERTS = {
   panCard: null,
   incorporationProof: null,
   msmeCertificate: null,
+};
+
+const EMPTY_ENTRY_ITEM = {
+  name: '',
+  description: '',
+  code: '',
+  quantity: 1,
+  unit: 'Pcs',
+  price: '',
+  discountType: 'percentage',
+  discountValue: 0,
+  discountAmount: 0,
+  taxRate: 18,
+  taxAmount: 0,
+  totalItemAmount: 0,
 };
 
 const Purchases = () => {
@@ -239,6 +268,7 @@ const Purchases = () => {
     dueDate: new Date().toISOString().split('T')[0],
     subTotal: 0,
     totalDiscount: 0,
+    taxTotal: 0,
     transportationCharges: 0,
     packingCharges: 0,
     loadingUnloadingCharges: 0,
@@ -251,7 +281,7 @@ const Purchases = () => {
     amountDue: 0,
     paymentReferenceNumber: '',
     notes: '',
-    items: [{ name: '', code: '', quantity: 1, unit: 'Pcs', price: '', discountType: 'percentage', discountValue: 0, discountAmount: 0, totalItemAmount: 0 }],
+    items: [{ ...EMPTY_ENTRY_ITEM }],
     companyId: '',
   });
   const [invoiceFile, setInvoiceFile] = useState(null);
@@ -278,16 +308,19 @@ const Purchases = () => {
       setVendors(venRes.data);
       setCompanyProfiles(settingsRes.data);
 
-      // Auto-prefills first vendor
+      // Auto-prefills first vendor if none is selected yet
       if (venRes.data.length > 0) {
-        setPoForm(prev => ({ ...prev, vendor: venRes.data[0]._id }));
-        setEntryForm(prev => ({
-          ...prev,
-          vendor: venRes.data[0]._id,
-          supplierName: venRes.data[0].name || '',
-          supplierGSTIN: venRes.data[0].gstNumber || '',
-          companyId: localStorage.getItem('selectedCompanyId') || settingsRes.data[0]?._id || ''
-        }));
+        setPoForm(prev => ({ ...prev, vendor: prev.vendor || venRes.data[0]._id }));
+        setEntryForm(prev => (
+          prev.vendor
+            ? prev
+            : {
+              ...prev,
+              vendor: venRes.data[0]._id,
+              supplierName: venRes.data[0].name || '',
+              supplierGSTIN: venRes.data[0].gstNumber || '',
+            }
+        ));
       }
       // Auto-prefills first company setting
       if (settingsRes.data.length > 0) {
@@ -354,13 +387,62 @@ const Purchases = () => {
     }
   };
 
+  const formatVendorAddress = (addrObj, fallback = null) => {
+    if (addrObj && typeof addrObj === 'object') {
+      const parts = [
+        addrObj.addressLine1,
+        addrObj.addressLine2,
+        addrObj.city,
+        addrObj.state,
+        addrObj.pincode,
+        addrObj.country,
+      ].filter(Boolean);
+      if (parts.length > 0) return parts.join(', ');
+    }
+    if (fallback) {
+      return [fallback.address, fallback.city, fallback.state, fallback.pincode, fallback.country]
+        .filter(Boolean)
+        .join(', ');
+    }
+    return '';
+  };
+
+  const updateVendorAddressField = (section, field, value) => {
+    setVendorForm((prev) => {
+      const nextBilling = section === 'billingAddress'
+        ? { ...prev.billingAddress, [field]: value }
+        : prev.billingAddress;
+      const nextShipping = section === 'shippingAddress'
+        ? { ...prev.shippingAddress, [field]: value }
+        : (prev.shippingSameAsBilling ? { ...nextBilling } : prev.shippingAddress);
+
+      return {
+        ...prev,
+        billingAddress: nextBilling,
+        shippingAddress: nextShipping,
+        ...(section === 'billingAddress' && field === 'addressLine1' ? { address: value } : {}),
+        ...(section === 'billingAddress' && ['country', 'state', 'city', 'pincode'].includes(field) ? { [field]: value } : {}),
+      };
+    });
+  };
+
   // Submit Vendor
   const handleVendorSubmit = async (e) => {
     e.preventDefault();
     try {
       const data = new FormData();
+      const billing = vendorForm.billingAddress || {};
+      const shipping = vendorForm.shippingSameAsBilling ? billing : (vendorForm.shippingAddress || {});
       Object.entries(vendorForm).forEach(([key, val]) => {
-        data.append(key, val ?? '');
+        if (key === 'billingAddress') {
+          data.append('billingAddress', JSON.stringify(billing));
+        } else if (key === 'shippingAddress') {
+          data.append('shippingAddress', JSON.stringify(shipping));
+        } else if (key === 'shippingSameAsBilling') {
+          data.append('shippingSameAsBilling', String(Boolean(val)));
+        } else {
+          data.append(key, val ?? '');
+        }
       });
       VENDOR_CERTIFICATIONS.forEach(({ key }) => {
         if (vendorCertFiles[key]) {
@@ -368,13 +450,38 @@ const Purchases = () => {
         }
       });
 
-      await API.post('/vendors', data, {
+      const res = await API.post('/vendors', data, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
+      const createdVendor = res.data;
       setVendorForm(EMPTY_VENDOR_FORM);
       setVendorCertFiles(EMPTY_VENDOR_CERTS);
       setShowAddVendor(false);
-      fetchData();
+
+      if (createdVendor?._id) {
+        setVendors(prev => {
+          const exists = prev.some(v => v._id === createdVendor._id);
+          return exists ? prev : [...prev, createdVendor];
+        });
+        if (showAddEntry) {
+          setEntryForm(prev => ({
+            ...prev,
+            vendor: createdVendor._id,
+            supplierName: createdVendor.name || '',
+            supplierGSTIN: createdVendor.gstNumber || '',
+          }));
+        }
+        if (showAddOrder) {
+          setPoForm(prev => ({
+            ...prev,
+            vendor: createdVendor._id,
+          }));
+        }
+      }
+
+      if (!showAddEntry && !showAddOrder) {
+        fetchData();
+      }
     } catch (err) {
       showAlert(err.response?.data?.message || 'Error creating supplier.');
     }
@@ -483,6 +590,7 @@ const Purchases = () => {
       price: item.price,
       discountType: item.discountType,
       discountValue: item.discountValue,
+      taxRate: item.taxRate,
     })),
     transportationCharges: entryForm.transportationCharges,
     packingCharges: entryForm.packingCharges,
@@ -511,10 +619,12 @@ const Purchases = () => {
             items: prev.items.map((item, idx) => ({
               ...item,
               discountAmount: res.data.items?.[idx]?.discountAmount ?? 0,
+              taxAmount: res.data.items?.[idx]?.taxAmount ?? 0,
               totalItemAmount: res.data.items?.[idx]?.totalItemAmount ?? 0,
             })),
             subTotal: res.data.subTotal ?? 0,
             totalDiscount: res.data.totalDiscount ?? 0,
+            taxTotal: res.data.taxTotal ?? 0,
             additionalChargesTotal: res.data.additionalChargesTotal ?? 0,
             grandTotal: res.data.grandTotal ?? 0,
             amountDue: res.data.amountDue ?? 0,
@@ -536,7 +646,7 @@ const Purchases = () => {
   const addEntryItem = () => {
     setEntryForm({
       ...entryForm,
-      items: [...entryForm.items, { name: '', code: '', quantity: 1, unit: 'Pcs', price: '', discountType: 'percentage', discountValue: 0, discountAmount: 0, totalItemAmount: 0 }]
+      items: [...entryForm.items, { ...EMPTY_ENTRY_ITEM }]
     });
   };
 
@@ -573,8 +683,9 @@ const Purchases = () => {
         supplierGSTIN: entryForm.supplierGSTIN,
         subTotal: 0,
         totalDiscount: 0,
+        taxTotal: 0,
         grandTotal: 0,
-        items: [{ name: '', code: '', quantity: 1, unit: 'Pcs', price: '', discountType: 'percentage', discountValue: 0, discountAmount: 0, totalItemAmount: 0 }]
+        items: [{ ...EMPTY_ENTRY_ITEM }]
       });
       return;
     }
@@ -590,15 +701,11 @@ const Purchases = () => {
         supplierName: selectedVen?.name || '',
         supplierGSTIN: selectedVen?.gstNumber || '',
         items: selectedPo.items.map(item => ({
+          ...EMPTY_ENTRY_ITEM,
           name: item.name,
-          code: '',
           quantity: item.quantity,
-          unit: 'Pcs',
           price: item.price,
-          discountType: 'percentage',
-          discountValue: 0,
-          discountAmount: 0,
-          totalItemAmount: 0
+          taxRate: item.taxRate !== undefined ? item.taxRate : 18,
         }))
       });
     }
@@ -621,6 +728,7 @@ const Purchases = () => {
 
       data.append('subTotal', entryForm.subTotal);
       data.append('totalDiscount', entryForm.totalDiscount);
+      data.append('taxTotal', entryForm.taxTotal || 0);
       data.append('transportationCharges', entryForm.transportationCharges);
       data.append('packingCharges', entryForm.packingCharges);
       data.append('loadingUnloadingCharges', entryForm.loadingUnloadingCharges);
@@ -664,6 +772,7 @@ const Purchases = () => {
         dueDate: new Date().toISOString().split('T')[0],
         subTotal: 0,
         totalDiscount: 0,
+        taxTotal: 0,
         transportationCharges: 0,
         packingCharges: 0,
         loadingUnloadingCharges: 0,
@@ -676,7 +785,7 @@ const Purchases = () => {
         amountDue: 0,
         paymentReferenceNumber: '',
         notes: '',
-        items: [{ name: '', code: '', quantity: 1, unit: 'Pcs', price: '', discountType: 'percentage', discountValue: 0, discountAmount: 0, totalItemAmount: 0 }],
+        items: [{ ...EMPTY_ENTRY_ITEM }],
         companyId: localStorage.getItem('selectedCompanyId') || companyProfiles[0]?._id || '',
       });
       setInvoiceFile(null);
@@ -706,6 +815,7 @@ const Purchases = () => {
       dueDate: entry.dueDate ? new Date(entry.dueDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
       subTotal: entry.subTotal || entry.totalAmount || 0,
       totalDiscount: entry.totalDiscount || 0,
+      taxTotal: entry.taxTotal || 0,
       transportationCharges: entry.transportationCharges || 0,
       packingCharges: entry.packingCharges || 0,
       loadingUnloadingCharges: entry.loadingUnloadingCharges || 0,
@@ -721,6 +831,7 @@ const Purchases = () => {
       items: entry.items && entry.items.length > 0
         ? entry.items.map(item => ({
           name: item.name || '',
+          description: item.description || '',
           code: item.code || '',
           quantity: item.quantity || 1,
           unit: item.unit || 'Pcs',
@@ -728,9 +839,11 @@ const Purchases = () => {
           discountType: item.discountType || 'percentage',
           discountValue: item.discountValue || 0,
           discountAmount: item.discountAmount || 0,
+          taxRate: item.taxRate !== undefined ? item.taxRate : 0,
+          taxAmount: item.taxAmount || 0,
           totalItemAmount: item.totalItemAmount || 0
         }))
-        : [{ name: '', code: '', quantity: 1, unit: 'Pcs', price: '', discountType: 'percentage', discountValue: 0, discountAmount: 0, totalItemAmount: 0 }],
+        : [{ ...EMPTY_ENTRY_ITEM }],
       companyId: entry.companyId?._id || entry.companyId || companyProfiles[0]?._id || '',
     });
     setInvoiceFile(null);
@@ -812,7 +925,7 @@ const Purchases = () => {
   const getVendorInvoices = (vendorId) => {
     const matched = entries.filter(e => (e.vendor?._id || e.vendor) === vendorId);
     if (matched.length === 0) return 'No Invoices';
-    return matched.map(e => `#${e.invoiceNumber}`).join(', ');
+    return matched.map(e => `${e.invoiceNumber}`).join(', ');
   };
 
   useEffect(() => {
@@ -863,7 +976,7 @@ const Purchases = () => {
       </div>
 
       {/* ── TAB NAVIGATION ───────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between border-b border-slate-200 pb-4 mb-8 gap-4">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between mb-8 gap-4">
         <div className="flex flex-wrap bg-slate-100 p-1.5 rounded-2xl border border-slate-200 gap-1.5">
           {hasModuleAccess(currentUser, 'purchases') && (
             <button
@@ -1001,7 +1114,7 @@ const Purchases = () => {
           {/* TAB 1: Purchase Entries */}
           {activeTab === 'entries' && (
             <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-              <div className="p-6 border-b border-slate-200 flex items-center justify-between">
+              <div className="p-6 pb-4 flex items-center justify-between">
                 <div>
                   <h4 className="font-extrabold text-sm text-slate-800">Goods Received & Purchase Entries</h4>
                   <p className="text-xs text-slate-500 mt-0.5">Physical items processed with linked corporate invoices</p>
@@ -1012,17 +1125,20 @@ const Purchases = () => {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-500 tracking-wider">
-                      <th className="px-6 py-4">Voucher No & Date</th>
-                      <th className="px-6 py-4">Invoice details</th>
-                      <th className="px-6 py-4">Financials & Charges</th>
-                      <th className="px-6 py-4">Outstanding dues</th>
-                      <th className="px-6 py-4 text-right">Actions</th>
+                      <th className="px-6 py-4">Purchase Orders</th>
+                      <th className="px-6 py-4">Vendor</th>
+                      <th className="px-6 py-4">Invoices</th>
+                      <th className="px-6 py-4">Amount</th>
+                      <th className="px-6 py-4">Paid</th>
+                      <th className="px-6 py-4">Dues</th>
+                      <th className="px-6 py-4">Status</th>
+                      <th className="px-6 py-4 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 text-sm text-slate-700">
                     {filteredEntries.length === 0 ? (
                       <tr>
-                        <td colSpan="5" className="text-center py-12 text-slate-400 font-medium">
+                        <td colSpan="8" className="text-center py-12 text-slate-400 font-medium">
                           No purchase entries matching the selected filters.
                         </td>
                       </tr>
@@ -1034,12 +1150,14 @@ const Purchases = () => {
                             <p className="text-[10px] text-slate-500 mt-0.5">
                               Date: {entry.purchaseDate ? new Date(entry.purchaseDate).toLocaleDateString('en-GB') : 'N/A'}
                             </p>
+                            {entry.poRef?.poNumber && (
+                              <p className="text-[10px] text-blue-600 font-semibold mt-0.5">
+                                PO: {entry.poRef.poNumber}
+                              </p>
+                            )}
                           </td>
                           <td className="px-6 py-4">
-                            <p className="font-bold text-slate-800">Invoice: #{entry.invoiceNumber}</p>
-                            <p className="text-[10px] text-slate-500 mt-1">
-                              Supplier: <span className="font-extrabold text-slate-700">{entry.supplierName || entry.vendor?.name}</span> • PO: {entry.poRef?.poNumber || 'Direct Purchase'}
-                            </p>
+                            <p className="font-bold text-slate-800">{entry.supplierName || entry.vendor?.name || 'N/A'}</p>
                             {entry.vendor && entry.vendor.bankName && (
                               <p className="text-[9px] text-blue-600 mt-0.5 font-medium select-text">
                                 Bank: {entry.vendor.bankName} (A/c: ...{entry.vendor.accountNumber?.slice(-4) || 'N/A'})
@@ -1047,25 +1165,32 @@ const Purchases = () => {
                             )}
                           </td>
                           <td className="px-6 py-4">
-                            <p className="font-extrabold text-slate-900">{currencySymbol}{(entry.grandTotal || entry.totalAmount || 0).toLocaleString()}</p>
-                            <p className="text-[10px] text-slate-500 mt-0.5">
-                              Paid: <span className="font-bold text-emerald-600">{currencySymbol}{(entry.amountPaid || 0).toLocaleString()}</span> via <span className="font-semibold text-slate-700">{entry.paymentMode || 'Cash'}</span>
-                            </p>
-                            <p className="text-[10px] text-slate-400 mt-0.5">Charges: {currencySymbol}{(entry.additionalChargesTotal || 0).toLocaleString()}</p>
+                            <p className="font-bold text-slate-800">{entry.invoiceNumber || 'N/A'}</p>
                           </td>
                           <td className="px-6 py-4">
-                            <p className="font-extrabold text-red-650">{currencySymbol}{(entry.amountDue || 0).toLocaleString()}</p>
-                            <p className="text-[10px] text-slate-550 mt-0.5 flex items-center gap-1.5">
-                              Status:
-                              <span className={`inline-flex text-[9px] font-black px-1.5 py-0.5 rounded-full ${entry.paymentStatus === 'Paid'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : entry.paymentStatus === 'Partial'
-                                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                  : 'bg-red-50 text-red-700 border border-red-200'
-                                }`}>
-                                {entry.paymentStatus}
-                              </span>
+                            <p className="font-extrabold text-slate-900">{currencySymbol}{(entry.grandTotal || entry.totalAmount || 0).toLocaleString()}</p>
+                            {(entry.additionalChargesTotal || 0) > 0 && (
+                              <p className="text-[10px] text-slate-400 mt-0.5">Charges: {currencySymbol}{(entry.additionalChargesTotal || 0).toLocaleString()}</p>
+                            )}
+                          </td>
+                          <td className="px-6 py-4">
+                            <p className="font-extrabold text-emerald-600">{currencySymbol}{(entry.amountPaid || 0).toLocaleString()}</p>
+                            <p className="text-[10px] text-slate-500 mt-0.5">{entry.paymentMode || 'Cash'}</p>
+                          </td>
+                          <td className="px-6 py-4">
+                            <p className={`font-extrabold ${(entry.amountDue || 0) > 0 ? 'text-red-600' : 'text-emerald-700'}`}>
+                              {currencySymbol}{(entry.amountDue || 0).toLocaleString()}
                             </p>
+                          </td>
+                          <td className="px-6 py-4">
+                            <span className={`inline-flex text-[10px] font-black px-2 py-0.5 rounded-full ${entry.paymentStatus === 'Paid'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : entry.paymentStatus === 'Partial'
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                : 'bg-red-50 text-red-700 border border-red-200'
+                              }`}>
+                              {entry.paymentStatus}
+                            </span>
                           </td>
                           <td className="px-6 py-4 text-right">
                             <div className="flex items-center justify-end gap-2">
@@ -1087,14 +1212,6 @@ const Purchases = () => {
                                   Edit
                                 </button>
                               )}
-                              {hasPermission(currentUser, 'purchases', 'delete') && (
-                                <button
-                                  onClick={() => handleDeleteEntry(entry._id)}
-                                  className="inline-flex items-center gap-1 bg-white hover:bg-slate-50 border border-slate-200 text-red-600 px-3 py-1.5 rounded-xl text-xs font-bold tracking-wide transition-all cursor-pointer shadow-sm"
-                                >
-                                  Delete
-                                </button>
-                              )}
                               <button
                                 disabled={downloadingPvId === entry._id}
                                 onClick={() => downloadVoucherPDF(entry._id, entry.purchaseVoucherNumber)}
@@ -1102,6 +1219,17 @@ const Purchases = () => {
                               >
                                 {downloadingPvId === entry._id ? 'Printing...' : 'Voucher PDF'}
                               </button>
+                              {hasPermission(currentUser, 'purchases', 'delete') && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteEntry(entry._id)}
+                                  title="Delete purchase entry"
+                                  aria-label="Delete purchase entry"
+                                  className="inline-flex items-center justify-center p-2 bg-white hover:bg-red-50 border border-slate-200 hover:border-red-200 text-red-600 rounded-xl transition-all cursor-pointer shadow-sm"
+                                >
+                                  <Trash size={14} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1118,7 +1246,7 @@ const Purchases = () => {
           {/* TAB 3: Suppliers Registry */}
           {activeTab === 'vendors' && hasModuleAccess(currentUser, 'vendors') && (
             <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6">
-              <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-200">
+              <div className="flex items-center justify-between mb-6">
                 <div>
                   <h4 className="font-extrabold text-sm text-slate-800">Registered Vendors</h4>
                   <p className="text-[10px] text-slate-500 mt-0.5">Vendor profiles and billing details</p>
@@ -1138,7 +1266,7 @@ const Purchases = () => {
                       className="bg-slate-50 border border-slate-200 rounded-2xl p-5 hover:border-slate-300 hover:bg-white hover:shadow-md transition-all duration-300 flex flex-col justify-between"
                     >
                       <div>
-                        <div className="flex items-center justify-between mb-3 border-b border-slate-200 pb-2">
+                        <div className="flex items-center justify-between mb-3">
                           <h5 className="font-bold text-xs text-slate-800 truncate pr-2">{ven.name}</h5>
                         </div>
                         <div className="space-y-2 text-[10px] text-slate-655">
@@ -1147,10 +1275,16 @@ const Purchases = () => {
                           <p><span className="font-bold text-slate-400">Email:</span> {ven.email}</p>
                           {ven.phone && <p><span className="font-bold text-slate-400">Phone:</span> {ven.phone}</p>}
                           {ven.gstNumber && <p><span className="font-bold text-slate-400">GSTIN:</span> {ven.gstNumber}</p>}
-                          {(ven.address || ven.city || ven.state || ven.pincode || ven.country) && (
+                          {formatVendorAddress(ven.billingAddress, ven) && (
                             <p>
-                              <span className="font-bold text-slate-400">Address:</span>{' '}
-                              {[ven.address, ven.city, ven.state, ven.pincode, ven.country].filter(Boolean).join(', ')}
+                              <span className="font-bold text-slate-400">Billing Address:</span>{' '}
+                              {formatVendorAddress(ven.billingAddress, ven)}
+                            </p>
+                          )}
+                          {formatVendorAddress(ven.shippingAddress) && (
+                            <p>
+                              <span className="font-bold text-slate-400">Shipping Address:</span>{' '}
+                              {formatVendorAddress(ven.shippingAddress)}
                             </p>
                           )}
 
@@ -1186,7 +1320,7 @@ const Purchases = () => {
                         </div>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-between gap-2">
+                      <div className="mt-4 flex items-center justify-between gap-2">
                         <button
                           type="button"
                           onClick={() => openVendorDetails(ven)}
@@ -1215,12 +1349,12 @@ const Purchases = () => {
 
       {/* ================= MODAL: ADD VENDOR ================= */}
       {showAddVendor && (
-        <div className="fixed inset-0 bg-slate-955/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
+        <div className="fixed inset-0 bg-slate-955/80 backdrop-blur-sm z-[60] flex items-center justify-center p-4 animate-fade-in">
           <form
             onSubmit={handleVendorSubmit}
             className="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-slate-800 animate-scale-up"
           >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
+            <div className="flex items-center justify-between px-6 py-4 bg-white">
               <h3 className="text-base font-bold text-slate-800">Register Supplier Vendor</h3>
               <button
                 type="button"
@@ -1323,57 +1457,211 @@ const Purchases = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Address</label>
-                <input
-                  type="text"
-                  value={vendorForm.address}
-                  onChange={(e) => setVendorForm({ ...vendorForm, address: e.target.value })}
-                  className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors"
-                  placeholder="Billing HQ / Street Address"
-                />
+              {/* Billing Address Section */}
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                <h4 className="text-[10px] font-extrabold text-blue-600 uppercase tracking-widest">Billing Address</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Attention / Billing Contact</label>
+                    <input
+                      type="text"
+                      value={vendorForm.billingAddress.attention}
+                      onChange={(e) => updateVendorAddressField('billingAddress', 'attention', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                      placeholder="Billing department / person"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Billing Phone</label>
+                    <input
+                      type="text"
+                      value={vendorForm.billingAddress.phone}
+                      onChange={(e) => updateVendorAddressField('billingAddress', 'phone', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                      placeholder="+91..."
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Street / Address Line 1</label>
+                    <input
+                      type="text"
+                      value={vendorForm.billingAddress.addressLine1}
+                      onChange={(e) => updateVendorAddressField('billingAddress', 'addressLine1', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                      placeholder="Billing HQ / Street Address"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Address Line 2</label>
+                    <input
+                      type="text"
+                      value={vendorForm.billingAddress.addressLine2}
+                      onChange={(e) => updateVendorAddressField('billingAddress', 'addressLine2', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                      placeholder="Area / Landmark"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Country</label>
+                    <input
+                      type="text"
+                      value={vendorForm.billingAddress.country}
+                      onChange={(e) => updateVendorAddressField('billingAddress', 'country', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                      placeholder="Country"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">State</label>
+                    <input
+                      type="text"
+                      value={vendorForm.billingAddress.state}
+                      onChange={(e) => updateVendorAddressField('billingAddress', 'state', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                      placeholder="State"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">City</label>
+                    <input
+                      type="text"
+                      value={vendorForm.billingAddress.city}
+                      onChange={(e) => updateVendorAddressField('billingAddress', 'city', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                      placeholder="City"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Pincode</label>
+                    <input
+                      type="text"
+                      value={vendorForm.billingAddress.pincode}
+                      onChange={(e) => updateVendorAddressField('billingAddress', 'pincode', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                      placeholder="Pincode"
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Country</label>
-                  <input
-                    type="text"
-                    value={vendorForm.country}
-                    onChange={(e) => setVendorForm({ ...vendorForm, country: e.target.value })}
-                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors"
-                    placeholder="Country"
-                  />
+              {/* Shipping Address Section */}
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-[10px] font-extrabold text-blue-600 uppercase tracking-widest">Shipping Address</h4>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={vendorForm.shippingSameAsBilling}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setVendorForm((prev) => ({
+                          ...prev,
+                          shippingSameAsBilling: checked,
+                          shippingAddress: checked ? { ...prev.billingAddress } : prev.shippingAddress,
+                        }));
+                      }}
+                      className="accent-blue-600 cursor-pointer"
+                    />
+                    Same as Billing Address
+                  </label>
                 </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">State</label>
-                  <input
-                    type="text"
-                    value={vendorForm.state}
-                    onChange={(e) => setVendorForm({ ...vendorForm, state: e.target.value })}
-                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors"
-                    placeholder="State"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Attention / Dispatch Contact</label>
+                    <input
+                      type="text"
+                      disabled={vendorForm.shippingSameAsBilling}
+                      value={vendorForm.shippingAddress.attention}
+                      onChange={(e) => updateVendorAddressField('shippingAddress', 'attention', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-500"
+                      placeholder="Warehouse / dispatch contact"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Shipping Phone</label>
+                    <input
+                      type="text"
+                      disabled={vendorForm.shippingSameAsBilling}
+                      value={vendorForm.shippingAddress.phone}
+                      onChange={(e) => updateVendorAddressField('shippingAddress', 'phone', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-500"
+                      placeholder="+91..."
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">City</label>
-                  <input
-                    type="text"
-                    value={vendorForm.city}
-                    onChange={(e) => setVendorForm({ ...vendorForm, city: e.target.value })}
-                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors"
-                    placeholder="City"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Street / Address Line 1</label>
+                    <input
+                      type="text"
+                      disabled={vendorForm.shippingSameAsBilling}
+                      value={vendorForm.shippingAddress.addressLine1}
+                      onChange={(e) => updateVendorAddressField('shippingAddress', 'addressLine1', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-500"
+                      placeholder="Warehouse / Street Address"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Address Line 2</label>
+                    <input
+                      type="text"
+                      disabled={vendorForm.shippingSameAsBilling}
+                      value={vendorForm.shippingAddress.addressLine2}
+                      onChange={(e) => updateVendorAddressField('shippingAddress', 'addressLine2', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-500"
+                      placeholder="Area / Landmark"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Pincode</label>
-                  <input
-                    type="text"
-                    value={vendorForm.pincode}
-                    onChange={(e) => setVendorForm({ ...vendorForm, pincode: e.target.value })}
-                    className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 transition-colors"
-                    placeholder="Pincode"
-                  />
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Country</label>
+                    <input
+                      type="text"
+                      disabled={vendorForm.shippingSameAsBilling}
+                      value={vendorForm.shippingAddress.country}
+                      onChange={(e) => updateVendorAddressField('shippingAddress', 'country', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-500"
+                      placeholder="Country"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">State</label>
+                    <input
+                      type="text"
+                      disabled={vendorForm.shippingSameAsBilling}
+                      value={vendorForm.shippingAddress.state}
+                      onChange={(e) => updateVendorAddressField('shippingAddress', 'state', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-500"
+                      placeholder="State"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">City</label>
+                    <input
+                      type="text"
+                      disabled={vendorForm.shippingSameAsBilling}
+                      value={vendorForm.shippingAddress.city}
+                      onChange={(e) => updateVendorAddressField('shippingAddress', 'city', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-500"
+                      placeholder="City"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Pincode</label>
+                    <input
+                      type="text"
+                      disabled={vendorForm.shippingSameAsBilling}
+                      value={vendorForm.shippingAddress.pincode}
+                      onChange={(e) => updateVendorAddressField('shippingAddress', 'pincode', e.target.value)}
+                      className="w-full h-9 bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-800 focus:outline-none focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-500"
+                      placeholder="Pincode"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1455,7 +1743,7 @@ const Purchases = () => {
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
+            <div className="flex justify-end gap-3 px-6 py-4 bg-slate-50">
               <button
                 type="button"
                 onClick={() => {
@@ -1483,7 +1771,7 @@ const Purchases = () => {
             onSubmit={handlePOSubmit}
             className="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-slate-800 animate-scale-up"
           >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
+            <div className="flex items-center justify-between px-6 py-4 bg-white">
               <h3 className="text-base font-bold text-slate-800">{isEditingOrder ? 'Edit Purchase Order' : 'Draft Purchase Order (PO)'}</h3>
               <button
                 type="button"
@@ -1498,13 +1786,25 @@ const Purchases = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Select Supplier Vendor</label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Select Supplier Vendor</label>
+                    {hasPermission(currentUser, 'vendors', 'create') && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAddVendor(true)}
+                        className="text-[10px] font-bold text-blue-600 hover:text-blue-500 cursor-pointer"
+                      >
+                        + Add Vendor
+                      </button>
+                    )}
+                  </div>
                   <select
                     required
                     value={poForm.vendor}
                     onChange={(e) => setPoForm({ ...poForm, vendor: e.target.value })}
                     className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
                   >
+                    {vendors.length === 0 && <option value="">No vendors yet — click + Add Vendor</option>}
                     {vendors.map(ven => (
                       <option key={ven._id} value={ven._id}>{ven.name}</option>
                     ))}
@@ -1598,7 +1898,7 @@ const Purchases = () => {
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
+            <div className="flex justify-end gap-3 px-6 py-4 bg-slate-50">
               <button
                 type="button"
                 onClick={closePoModal}
@@ -1626,7 +1926,7 @@ const Purchases = () => {
               onSubmit={handleEntrySubmit}
               className="w-full max-w-4xl bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col max-h-[95vh] overflow-hidden text-slate-800 animate-scale-up"
             >
-              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
+              <div className="flex items-center justify-between px-6 py-4 bg-white">
                 <h3 className="text-base font-bold text-slate-900">
                   {isEditingEntry ? 'Edit Purchase Voucher Details' : 'Log Physical Purchase Entry Voucher'}
                 </h3>
@@ -1647,13 +1947,25 @@ const Purchases = () => {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Select Vendor</label>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider">Select Vendor</label>
+                        {hasPermission(currentUser, 'vendors', 'create') && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAddVendor(true)}
+                            className="text-[10px] font-bold text-blue-600 hover:text-blue-500 cursor-pointer"
+                          >
+                            + Add Vendor
+                          </button>
+                        )}
+                      </div>
                       <select
                         required
                         value={entryForm.vendor}
                         onChange={(e) => handleEntryFieldChange('vendor', e.target.value)}
                         className="w-full h-10 bg-white border border-slate-200 rounded-xl px-3 text-slate-800 text-xs focus:outline-none focus:border-blue-500 cursor-pointer"
                       >
+                        {vendors.length === 0 && <option value="">No vendors yet — click + Add Vendor</option>}
                         {vendors.map(ven => (
                           <option key={ven._id} value={ven._id}>{ven.name}</option>
                         ))}
@@ -1661,7 +1973,7 @@ const Purchases = () => {
                     </div>
 
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Supplier Name</label>
+                      <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Name</label>
                       <input
                         type="text"
                         required
@@ -1687,7 +1999,7 @@ const Purchases = () => {
 
                 {/* SECTION B: Voucher & Reference Information */}
                 <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-4">
-                  <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">B. Voucher & Invoices Information</h4>
+                  <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">B.Invoices Info</h4>
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div>
                       <label className="block text-[10px] font-bold text-slate-505 uppercase tracking-wider mb-1.5">Voucher Date</label>
@@ -1736,111 +2048,136 @@ const Purchases = () => {
                   </div>
                 </div>
 
-                {/* SECTION C: Itemsized Details list */}
-                <div className="border border-slate-200 rounded-2xl p-4 space-y-4">
+                {/* SECTION C: Purchase Items Table */}
+                <div className="border border-slate-200 rounded-2xl p-4 space-y-3 bg-white">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">C. Purchase Items Breakdowns</h4>
+                    <h4 className="text-xs font-extrabold text-blue-600 uppercase tracking-wider">C. Purchase Items Table</h4>
                     <button
                       type="button"
                       onClick={addEntryItem}
-                      className="text-xs text-blue-600 hover:text-blue-505 font-bold cursor-pointer transition-colors"
+                      className="text-xs text-blue-600 hover:text-blue-500 font-bold cursor-pointer transition-colors"
                     >
                       + Add Item Line
                     </button>
                   </div>
 
-                  <div className="space-y-3">
-                    {entryForm.items.map((item, index) => (
-                      <div key={index} className="bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-3 relative">
-                        <div className="grid grid-cols-1 md:grid-cols-13 gap-3" style={{ gridTemplateColumns: '3fr 1.5fr 1fr 0.8fr 1.5fr 1fr' }}>
-                          <div>
-                            <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Item Name</label>
-                            <input
-                              type="text"
-                              required
-                              value={item.name}
-                              onChange={(e) => updateEntryItem(index, 'name', e.target.value)}
-                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
-                              placeholder="e.g. Dell Latitude 7420 Laptop"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Item Code</label>
-                            <input
-                              type="text"
-                              value={item.code}
-                              onChange={(e) => updateEntryItem(index, 'code', e.target.value)}
-                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
-                              placeholder="CODE-X"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Qty</label>
-                            <input
-                              type="number"
-                              step="any"
-                              required
-                              value={item.quantity}
-                              onChange={(e) => updateEntryItem(index, 'quantity', e.target.value)}
-                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 text-center"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Unit</label>
-                            <input
-                              type="text"
-                              value={item.unit}
-                              onChange={(e) => updateEntryItem(index, 'unit', e.target.value)}
-                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
-                              placeholder="Pcs"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Price / Unit</label>
-                            <input
-                              type="number"
-                              step="any"
-                              required
-                              value={item.price}
-                              onChange={(e) => updateEntryItem(index, 'price', e.target.value)}
-                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
-                              placeholder="0"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Disc %</label>
-                            <input
-                              type="number"
-                              step="any"
-                              min="0"
-                              max="100"
-                              value={item.discountValue}
-                              onChange={(e) => updateEntryItem(index, 'discountValue', e.target.value)}
-                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
-                              placeholder="0"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200/60">
-                          <div className="flex items-center gap-4 text-[11px] text-slate-500">
-                            {(item.discountAmount || 0) > 0 && (
-                              <span>Net Discount: <span className="font-extrabold text-red-500">-{currencySymbol}{(item.discountAmount || 0).toLocaleString()}</span></span>
-                            )}
-                            <span>Total Item Amount: <span className="font-extrabold text-slate-800">{currencySymbol}{(item.totalItemAmount || 0).toLocaleString()}</span></span>
-                          </div>
-                          {entryForm.items.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => removeEntryItem(index)}
-                              className="text-red-500 hover:text-red-650 font-semibold cursor-pointer p-1 text-xs"
-                            >
-                              Remove Line
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                  <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table className="w-full text-left border-collapse text-xs min-w-[860px]">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                          <th className="py-2.5 px-3 text-center w-9">#</th>
+                          <th className="py-2.5 px-3 min-w-[200px]">Item Name / Description</th>
+                          <th className="py-2.5 px-2.5 min-w-[90px]">HSN/SAC</th>
+                          <th className="py-2.5 px-2 text-center min-w-[74px]">Quantity</th>
+                          <th className="py-2.5 px-2 text-center min-w-[68px]">Unit</th>
+                          <th className="py-2.5 px-2 text-right min-w-[96px]">Price</th>
+                          <th className="py-2.5 px-2 text-center min-w-[72px]">Disc %</th>
+                          <th className="py-2.5 px-2 text-center min-w-[86px]">GST %</th>
+                          <th className="py-2.5 px-3 text-right min-w-[100px]">Total</th>
+                          <th className="py-2.5 px-2 text-center w-12">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 bg-white">
+                        {entryForm.items.map((item, index) => (
+                          <tr key={index} className="align-middle hover:bg-slate-50/60">
+                            <td className="py-2.5 px-3 text-center font-bold text-slate-500">
+                              {index + 1}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <input
+                                type="text"
+                                required
+                                value={item.name}
+                                onChange={(e) => updateEntryItem(index, 'name', e.target.value)}
+                                className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-500"
+                                placeholder="e.g. Dell Latitude 7420 Laptop"
+                              />
+                            </td>
+                            <td className="py-2.5 px-2.5">
+                              <input
+                                type="text"
+                                value={item.code || ''}
+                                onChange={(e) => updateEntryItem(index, 'code', e.target.value)}
+                                className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                                placeholder="8471"
+                              />
+                            </td>
+                            <td className="py-2.5 px-2">
+                              <input
+                                type="number"
+                                step="any"
+                                required
+                                value={item.quantity}
+                                onChange={(e) => updateEntryItem(index, 'quantity', e.target.value)}
+                                className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 text-center focus:outline-none focus:border-blue-500"
+                              />
+                            </td>
+                            <td className="py-2.5 px-2">
+                              <input
+                                type="text"
+                                value={item.unit || 'Pcs'}
+                                onChange={(e) => updateEntryItem(index, 'unit', e.target.value)}
+                                className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 text-center focus:outline-none focus:border-blue-500"
+                                placeholder="Pcs"
+                              />
+                            </td>
+                            <td className="py-2.5 px-2">
+                              <input
+                                type="number"
+                                step="any"
+                                required
+                                value={item.price}
+                                onChange={(e) => updateEntryItem(index, 'price', e.target.value)}
+                                className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 text-right focus:outline-none focus:border-blue-500"
+                                placeholder="0"
+                              />
+                            </td>
+                            <td className="py-2.5 px-2">
+                              <input
+                                type="number"
+                                step="any"
+                                min="0"
+                                max="100"
+                                value={item.discountValue}
+                                onChange={(e) => updateEntryItem(index, 'discountValue', e.target.value)}
+                                className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 text-center focus:outline-none focus:border-blue-500"
+                                placeholder="0"
+                              />
+                            </td>
+                            <td className="py-2.5 px-2">
+                              <select
+                                value={item.taxRate ?? 18}
+                                onChange={(e) => updateEntryItem(index, 'taxRate', Number(e.target.value))}
+                                className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800 cursor-pointer focus:outline-none focus:border-blue-500"
+                              >
+                                <option value={0}>0%</option>
+                                <option value={5}>5%</option>
+                                <option value={12}>12%</option>
+                                <option value={18}>18%</option>
+                                <option value={28}>28%</option>
+                              </select>
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-extrabold text-slate-800 whitespace-nowrap">
+                              {currencySymbol}{(item.totalItemAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </td>
+                            <td className="py-2.5 px-2 text-center">
+                              {entryForm.items.length > 1 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => removeEntryItem(index)}
+                                  title="Remove item line"
+                                  className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg cursor-pointer transition-colors"
+                                >
+                                  <Trash size={14} />
+                                </button>
+                              ) : (
+                                <span className="text-slate-300">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
 
@@ -1943,8 +2280,8 @@ const Purchases = () => {
                           'bg-red-50 text-red-700 border-red-200'
                         }`}>
                         {entryForm.paymentStatus === 'Paid' ? '✓ Fully Paid' :
-                          entryForm.paymentStatus === 'Partial' ? '⚡ Partial Payment' :
-                            '⏳ Unpaid'}
+                          entryForm.paymentStatus === 'Partial' ? ' Partial Payment' :
+                            'Unpaid'}
                       </span>
                     )}
                   </div>
@@ -1999,6 +2336,7 @@ const Purchases = () => {
                   <div className="flex flex-wrap gap-6 text-xs text-slate-300">
                     <p>Subtotal: <span className="font-extrabold text-slate-100">{currencySymbol}{(entryForm.subTotal || 0).toLocaleString()}</span></p>
                     <p>Discount: <span className="font-extrabold text-red-400">-{currencySymbol}{(entryForm.totalDiscount || 0).toLocaleString()}</span></p>
+                    <p>GST: <span className="font-extrabold text-amber-300">+{currencySymbol}{(entryForm.taxTotal || 0).toLocaleString()}</span></p>
                     <p>Charges: <span className="font-extrabold text-slate-100">+{currencySymbol}{(entryForm.additionalChargesTotal || 0).toLocaleString()}</span></p>
                     <p className="border-l border-slate-800 pl-4 text-sm font-extrabold">Grand Total: <span className="text-emerald-400">{currencySymbol}{(entryForm.grandTotal || 0).toLocaleString()}</span></p>
                     <p className="border-l border-slate-800 pl-4 text-sm font-extrabold">Dues Pending: <span className="text-red-400">{currencySymbol}{(Number(entryForm.amountDue) || 0).toLocaleString()}</span></p>
@@ -2007,7 +2345,7 @@ const Purchases = () => {
 
               </div>
 
-              <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
+              <div className="flex justify-end gap-3 px-6 py-4 bg-slate-50">
                 <button
                   type="button"
                   onClick={() => setShowAddEntry(false)}
@@ -2033,7 +2371,7 @@ const Purchases = () => {
         showDocViewer && (
           <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[60] flex items-center justify-center p-6 animate-fade-in">
             <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-3xl p-6 h-[85vh] flex flex-col shadow-2xl relative">
-              <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-200">
+              <div className="flex items-center justify-between mb-4 pb-3">
                 <div>
                   <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
                     <FileText className="text-blue-500" size={18} /> Document Preview
@@ -2101,7 +2439,7 @@ const Purchases = () => {
               </button>
 
               {/* Header info */}
-              <div className="pb-6 mb-6 border-b border-slate-200">
+              <div className="pb-6 mb-6">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="w-2.5 h-2.5 bg-blue-500 rounded-full animate-pulse"></span>
                   <span className="text-[10px] font-bold text-blue-500 uppercase tracking-widest">OFFICIAL PURCHASE ORDER LIVE PREVIEW</span>
@@ -2317,7 +2655,7 @@ const Purchases = () => {
               </div>
 
               {/* Footer Buttons */}
-              <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-slate-200">
+              <div className="flex justify-end gap-3 mt-6 pt-6">
                 <button
                   disabled={downloadingPoId === selectedPo._id}
                   onClick={() => downloadPO(selectedPo._id, selectedPo.poNumber)}
@@ -2397,7 +2735,7 @@ const Purchases = () => {
                         </div>
                         <div>
                           <p className="text-slate-500 font-medium">Supplier Reference Invoice</p>
-                          <p className="font-extrabold text-slate-850 mt-0.5">#{selectedEntry.invoiceNumber} ({selectedEntry.invoiceDate ? new Date(selectedEntry.invoiceDate).toLocaleDateString('en-GB') : 'N/A'})</p>
+                          <p className="font-extrabold text-slate-850 mt-0.5">{selectedEntry.invoiceNumber} ({selectedEntry.invoiceDate ? new Date(selectedEntry.invoiceDate).toLocaleDateString('en-GB') : 'N/A'})</p>
                         </div>
                         <div>
                           <p className="text-slate-500 font-medium">Company Profile</p>
@@ -2498,7 +2836,12 @@ const Purchases = () => {
                                 <tr key={index} className="hover:bg-slate-55">
                                   <td className="p-3 leading-tight">
                                     <p className="font-semibold text-slate-900">{item.name}</p>
-                                    <p className="text-[9px] text-slate-450 font-mono mt-0.5">Code: {item.code || 'N/A'}</p>
+                                    {item.description && (
+                                      <p className="text-[10px] text-slate-500 mt-0.5">{item.description}</p>
+                                    )}
+                                    <p className="text-[9px] text-slate-450 font-mono mt-0.5">
+                                      HSN/SAC: {item.code || 'N/A'}{Number(item.taxRate) > 0 ? ` • GST: ${item.taxRate}%` : ''}
+                                    </p>
                                   </td>
                                   <td className="p-3 text-center font-bold text-slate-600">
                                     {item.quantity} {item.unit || 'Pcs'}
@@ -2616,7 +2959,7 @@ const Purchases = () => {
                 <X size={20} />
               </button>
 
-              <div className="pb-4 mb-6 border-b border-slate-200">
+              <div className="pb-4 mb-6">
                 <div className="flex flex-wrap items-center gap-2 mb-1">
                   <Building size={18} className="text-blue-600" />
                   <h3 className="text-xl font-black text-slate-900">{ven.name}</h3>
@@ -2695,25 +3038,30 @@ const Purchases = () => {
                             {ven.paymentTerms && !['COD', 'Net 15', 'Net 30', 'Net 60'].includes(ven.paymentTerms) ? ven.paymentTerms : 'N/A'}
                           </p>
                         </div>
-                        <div className="col-span-2">
-                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Street / Billing Address</p>
-                          <p className="font-bold text-slate-800 mt-0.5">{ven.address || 'N/A'}</p>
+                        <div className="col-span-2 bg-white border border-slate-200 rounded-xl p-3 space-y-1">
+                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Billing Address</p>
+                          <p className="font-bold text-slate-800">
+                            {formatVendorAddress(ven.billingAddress, ven) || 'N/A'}
+                          </p>
+                          {ven.billingAddress?.attention && (
+                            <p className="text-[11px] text-slate-500">Attn: {ven.billingAddress.attention}{ven.billingAddress.phone ? ` • ${ven.billingAddress.phone}` : ''}</p>
+                          )}
                         </div>
-                        <div>
-                          <p className="text-slate-400 font-semibold text-[10px] uppercase">City</p>
-                          <p className="font-bold text-slate-800 mt-0.5">{ven.city || 'N/A'}</p>
-                        </div>
-                        <div>
-                          <p className="text-slate-400 font-semibold text-[10px] uppercase">State</p>
-                          <p className="font-bold text-slate-800 mt-0.5">{ven.state || 'N/A'}</p>
-                        </div>
-                        <div>
-                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Country</p>
-                          <p className="font-bold text-slate-800 mt-0.5">{ven.country || 'N/A'}</p>
-                        </div>
-                        <div>
-                          <p className="text-slate-400 font-semibold text-[10px] uppercase">Pincode</p>
-                          <p className="font-bold text-slate-800 mt-0.5">{ven.pincode || 'N/A'}</p>
+                        <div className="col-span-2 bg-white border border-slate-200 rounded-xl p-3 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-slate-400 font-semibold text-[10px] uppercase">Shipping Address</p>
+                            {ven.shippingSameAsBilling && (
+                              <span className="text-[9px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full">
+                                Same as Billing
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-bold text-slate-800">
+                            {formatVendorAddress(ven.shippingAddress) || (ven.shippingSameAsBilling ? formatVendorAddress(ven.billingAddress, ven) : '') || 'N/A'}
+                          </p>
+                          {ven.shippingAddress?.attention && (
+                            <p className="text-[11px] text-slate-500">Attn: {ven.shippingAddress.attention}{ven.shippingAddress.phone ? ` • ${ven.shippingAddress.phone}` : ''}</p>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -2843,7 +3191,7 @@ const Purchases = () => {
                 </div>
               )}
 
-              <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-slate-200">
+              <div className="flex justify-end gap-3 mt-6 pt-4">
                 <button
                   type="button"
                   onClick={() => {
@@ -2863,8 +3211,8 @@ const Purchases = () => {
       {/* ================= MODAL: SUPPLIER AUDIT LEDGER TRANSACTION STATEMENT ================= */}
       {
         showLedgerModal && selectedVendorForLedger && (
-          <div className="fixed inset-0 bg-slate-955 /80 backdrop-blur-sm z-50 flex items-start justify-center p-4 sm:p-6 overflow-y-auto animate-fade-in">
-            <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl relative my-8">
+          <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 sm:p-6 overflow-hidden animate-fade-in">
+            <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-2xl relative flex flex-col max-h-[85vh] overflow-hidden">
 
               <button
                 onClick={() => {
@@ -2872,13 +3220,12 @@ const Purchases = () => {
                   setSelectedVendorForLedger(null);
                   setLedgerData([]);
                 }}
-                className="absolute top-6 right-6 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer p-1.5 hover:bg-slate-100 rounded-lg animate-fade-in"
+                className="absolute top-6 right-6 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer p-1.5 hover:bg-slate-100 rounded-lg animate-fade-in z-20"
               >
                 <X size={20} />
               </button>
 
-              <div className="pb-4 mb-6 border-b border-slate-200">
-
+              <div className="pb-4 shrink-0">
                 <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
                   <BookOpen size={18} className="text-blue-500" />
                   Ledger: {selectedVendorForLedger.name}
@@ -2891,11 +3238,11 @@ const Purchases = () => {
                   <p className="text-xs font-bold tracking-wide text-slate-500 mt-2">Reassembling supplier ledger transactions...</p>
                 </div>
               ) : (
-                <div className="space-y-4">
-                  <div className="overflow-hidden border border-slate-200 rounded-2xl bg-white">
+                <div className="flex-1 min-h-0 flex flex-col gap-4">
+                  <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto border border-slate-200 rounded-2xl bg-white">
                     <table className="w-full text-left border-collapse text-xs text-slate-700">
-                      <thead>
-                        <tr className="bg-slate-100 text-[10px] font-bold text-slate-505 border-b border-slate-205 uppercase tracking-wider">
+                      <thead className="sticky top-0 z-10 bg-slate-100 shadow-[0_1px_0_0_#e2e8f0]">
+                        <tr className="bg-slate-100 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                           <th className="p-3.5">Transaction Date</th>
                           <th className="p-3.5">Voucher Reference</th>
                           <th className="p-3.5">Description</th>
@@ -2914,18 +3261,18 @@ const Purchases = () => {
                         ) : (
                           ledgerData.map((item, idx) => (
                             <tr key={idx} className="hover:bg-slate-50">
-                              <td className="p-3.5 font-semibold text-slate-500">
+                              <td className="p-3.5 font-semibold text-slate-500 whitespace-nowrap">
                                 {new Date(item.date).toLocaleDateString('en-GB')}
                               </td>
-                              <td className="p-3.5 font-bold text-blue-600">{item.voucherNo}</td>
+                              <td className="p-3.5 font-bold text-blue-600 whitespace-nowrap">{item.voucherNo}</td>
                               <td className="p-3.5 text-slate-500 font-medium">{item.notes}</td>
-                              <td className="p-3.5 text-right font-extrabold text-emerald-600">
+                              <td className="p-3.5 text-right font-extrabold text-emerald-600 whitespace-nowrap">
                                 {item.debit > 0 ? `${currencySymbol}${item.debit.toLocaleString()}` : '—'}
                               </td>
-                              <td className="p-3.5 text-right font-extrabold text-red-650">
+                              <td className="p-3.5 text-right font-extrabold text-red-650 whitespace-nowrap">
                                 {item.credit > 0 ? `${currencySymbol}${item.credit.toLocaleString()}` : '—'}
                               </td>
-                              <td className="p-3.5 text-right font-black text-slate-900 bg-slate-50">
+                              <td className="p-3.5 text-right font-black text-slate-900 bg-slate-50 whitespace-nowrap">
                                 {currencySymbol}{item.balance.toLocaleString()}
                               </td>
                             </tr>
@@ -2935,7 +3282,7 @@ const Purchases = () => {
                     </table>
                   </div>
 
-                  <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex items-center justify-between text-xs">
+                  <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex items-center justify-between text-xs shrink-0">
                     <span className="text-slate-600 font-bold">CURRENT TOTAL OUTSTANDING LIABILITY</span>
                     <span className="text-sm font-black text-red-650">
                       {currencySymbol}{(ledgerData[ledgerData.length - 1]?.balance || 0).toLocaleString()}/-
@@ -2944,14 +3291,14 @@ const Purchases = () => {
                 </div>
               )}
 
-              <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-slate-200">
+              <div className="flex justify-end gap-3 mt-5 shrink-0">
                 <button
                   onClick={() => {
                     setShowLedgerModal(false);
                     setSelectedVendorForLedger(null);
                     setLedgerData([]);
                   }}
-                  className="px-5 py-2.5 rounded-xl border border-slate-850 hover:bg-slate-800 text-slate-400 hover:text-slate-200 text-xs font-semibold cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-xs font-semibold cursor-pointer transition-colors"
                 >
                   Close Statement
                 </button>

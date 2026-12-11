@@ -72,7 +72,7 @@ const Company = () => {
       if (res.data.length > 0) {
         const storedId = localStorage.getItem('selectedCompanyId');
         let activeProfile = res.data[0];
-        
+
         // Match currently selected or specific ID
         const targetId = selectId || storedId;
         if (targetId) {
@@ -198,7 +198,7 @@ const Company = () => {
       await API.delete(`/settings/${id}`);
       setSuccess('Company profile deleted successfully!');
       setTimeout(() => setSuccess(''), 3000);
-      
+
       // If deleted active profile, clear from localStorage
       if (localStorage.getItem('selectedCompanyId') === id) {
         localStorage.removeItem('selectedCompanyId');
@@ -318,7 +318,7 @@ const Company = () => {
 
   return (
     <div className="flex-1 bg-slate-50 text-slate-800 w-full max-w-full">
-      
+
       {error && (
         <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 text-red-400 rounded-2xl text-xs font-bold flex items-center gap-2">
           <AlertTriangle size={16} />
@@ -364,9 +364,8 @@ const Company = () => {
                 <div
                   key={profile._id}
                   onClick={() => handleConfigureProfile(profile)}
-                  className={`p-5 rounded-2xl border bg-white shadow-sm flex flex-col justify-between min-h-[160px] relative transition-all group hover:border-slate-300 cursor-pointer ${
-                    isActive ? 'border-blue-500 ring-2 ring-blue-500/10' : 'border-slate-200'
-                  }`}
+                  className={`p-5 rounded-2xl border bg-white shadow-sm flex flex-col justify-between min-h-[160px] relative transition-all group hover:border-slate-300 cursor-pointer ${isActive ? 'border-blue-500 ring-2 ring-blue-500/10' : 'border-slate-200'
+                    }`}
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2 mb-2">
@@ -426,17 +425,17 @@ const Company = () => {
 
       {/* ── Consolidated Configuration Form & Mockup ───────────── */}
       {selectedProfile && (
-        <div id="company-edit-section" className="grid grid-cols-1 xl:grid-cols-2 gap-8 border-t border-slate-200 pt-8">
-          
+        <div id="company-edit-section" className="grid grid-cols-1 xl:grid-cols-2 gap-8 mt-8">
+
           {/* Settings Input Form */}
           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
-            <h3 className="text-lg font-bold text-slate-805 mb-6 border-b border-slate-100 pb-3 flex items-center gap-2">
+            <h3 className="text-lg font-bold text-slate-805 mb-6 flex items-center gap-2">
               <Building size={18} className="text-blue-500" />
               Configure Profile: {selectedProfile.companyName || 'Biller'}
             </h3>
-            
+
             <form onSubmit={handleEditSubmit} className="space-y-5">
-              
+
               {/* Row 1: Company Name, Prefix & HSN */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
@@ -538,7 +537,7 @@ const Company = () => {
                   <CreditCard size={16} className="text-emerald-500" />
                   Payment & Bank Channels
                 </h4>
-                
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-2">Account Holder Name</label>
@@ -621,7 +620,7 @@ const Company = () => {
                         <span className="text-[9px] uppercase tracking-wider font-bold">No Wordmark Logo</span>
                       </div>
                     )}
-                    
+
                     <div>
                       <input
                         id="logo-upload-edit"
@@ -660,7 +659,7 @@ const Company = () => {
                         <span className="text-[9px] uppercase tracking-wider font-bold">No Square Icon</span>
                       </div>
                     )}
-                    
+
                     <div>
                       <input
                         id="logo-square-upload-edit"
@@ -681,7 +680,7 @@ const Company = () => {
                 </div>
               </div>
 
-              <div className="border-t border-slate-100 pt-6 flex justify-end gap-3">
+              <div className="pt-6 flex justify-end gap-3">
                 <button
                   type="submit"
                   disabled={saving}
@@ -707,11 +706,11 @@ const Company = () => {
           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-col">
             <h3 className="text-lg font-bold text-slate-800 mb-6 border-b border-slate-100 pb-3 flex items-center gap-2">
               <FileText size={18} className="text-blue-500" />
-              Live Invoice Mockup (Preview)
+              Invoice(Preview)
             </h3>
-            
+
             <div className="flex-1 bg-white text-slate-900 rounded-xl p-6 border border-slate-350 shadow-inner select-none font-sans overflow-hidden max-h-[660px] flex flex-col justify-between">
-              
+
               {/* Row 1: Header */}
               <div className="flex items-start justify-between border-b border-slate-300 pb-4 mb-4">
                 <div className="flex items-center gap-3">
@@ -902,7 +901,7 @@ const Company = () => {
             className="w-full max-w-3xl bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-slate-800"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
+            <div className="flex items-center justify-between px-6 py-4 bg-white">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Building size={18} className="text-blue-500" />
                 Register New Company Profile
@@ -918,7 +917,7 @@ const Company = () => {
 
             {/* Scrollable Form Content */}
             <div className="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar bg-white">
-              
+
               {/* Row 1: Company Name, Prefix & HSN */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
@@ -1020,7 +1019,7 @@ const Company = () => {
                   <CreditCard size={16} className="text-emerald-500" />
                   Payment & Bank Channels
                 </h4>
-                
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-2">Account Holder Name</label>
@@ -1103,7 +1102,7 @@ const Company = () => {
                         <span className="text-[9px] uppercase tracking-wider font-bold">No Wordmark Logo</span>
                       </div>
                     )}
-                    
+
                     <div>
                       <input
                         id="logo-upload-modal"
@@ -1142,7 +1141,7 @@ const Company = () => {
                         <span className="text-[9px] uppercase tracking-wider font-bold">No Square Icon</span>
                       </div>
                     )}
-                    
+
                     <div>
                       <input
                         id="logo-square-upload-modal"
@@ -1166,7 +1165,7 @@ const Company = () => {
             </div>
 
             {/* Sticky Footer */}
-            <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
+            <div className="flex justify-end gap-3 px-6 py-4 bg-slate-50">
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
